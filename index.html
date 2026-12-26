@@ -802,6 +802,28 @@
         if (combo >= 2) {
           comboBadge.textContent = 'x' + mult + ' · COMBO ' + combo;
           comboBadge.style.opacity = '1';
+        } else {
+          comboBadge.style.opacity = '0';
+        }
+
+        const lapDuration = Math.max(1, scheduledEndTime - (lap === 1 ? 0.95 : 0));
+        const lapProgress = Math.min(1, Math.max(0, (songTime - (lap === 1 ? 0.95 : 0)) / lapDuration));
+        progressFill.style.width = Math.round(lapProgress * 100) + '%';
+
+        const prevAwards = awardsReached;
+        if (lap === 1) {
+          if (lapProgress >= 0.95) awardsReached = Math.max(awardsReached, 3);
+          else if (lapProgress >= 0.65) awardsReached = Math.max(awardsReached, 2);
+          else if (lapProgress >= 0.3) awardsReached = Math.max(awardsReached, 1);
+        } else {
+          awardsReached = Math.min(6, 3 + lap - 1);
+        }
+
+        if (awardsReached !== prevAwards || hudAwards.childElementCount === 0) {
+          hudAwards.innerHTML = renderAwardsHTML(awardsReached, 'text-base');
+        }
+      }
+
       function spawnEnergyRing(x, y, color) {
         energyRings.push({
           x: x,
