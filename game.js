@@ -1034,6 +1034,12 @@
       SONGS = SONGS.concat(mapped);
       if (songCountLabel) songCountLabel.textContent = SONGS.length + ' Pistas';
       renderSongList();
+      if (songListEl) {
+        const selectedCard = songListEl.children[selectedSongIndex];
+        if (selectedCard && typeof selectedCard.scrollIntoView === 'function') {
+          selectedCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      }
     })
     .catch(function () {});
 })();
