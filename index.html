@@ -9,6 +9,25 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;600;700;800;900&family=Titan+One&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
+  <style>
+    .menu-shell-card {
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 22px 18px 20px;
+      border-radius: 34px;
+      border: 2px solid rgba(255, 255, 255, 0.78);
+      background: linear-gradient(180deg, #8b2fc9 0%, #b526c7 45%, #dc38a6 82%, #ee4696 100%);
+      box-shadow:
+        0 20px 45px rgba(59, 7, 100, 0.45),
+        0 0 26px rgba(255, 255, 255, 0.25),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
+    }
+  </style>
 </head>
 <body>
   <div id="bgDynamic" class="bg-dynamic">
@@ -70,41 +89,42 @@
       </div>
     </div>
 
-    <div id="startScreen" class="overlay-panel absolute inset-0 z-30 flex flex-col justify-between px-5 py-6 overflow-y-auto">
-      <div class="pt-2 text-center">
-        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-white/25 border border-white/65 text-[11px] font-playful font-bold tracking-widest uppercase text-white mb-3 shadow-[0_0_18px_rgba(244,114,182,0.55)]">
-          <span>♪ Piano Mágico</span>
+    <div id="startScreen" class="overlay-panel absolute inset-0 z-30 flex flex-col justify-between px-4 pt-4 pb-3 overflow-y-auto">
+      <div class="menu-shell-card">
+        <div class="text-center">
+          <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-white/25 border border-white/65 text-[11px] font-playful font-bold tracking-widest uppercase text-white mb-3 shadow-[0_0_18px_rgba(244,114,182,0.55)]">
+            <span>♪ Piano Mágico</span>
+          </div>
+          <h1 class="w-full flex justify-center" aria-label="Juliet’s Tiles">
+            <span class="graffiti-title-wrap">
+              <span class="title-sparkle text-2xl -top-3 -left-6" style="animation-delay: 0s;">✦</span>
+              <span class="title-sparkle text-lg top-1 -right-7" style="animation-delay: 0.7s;">★</span>
+              <span class="title-sparkle text-xl bottom-0 -left-5" style="animation-delay: 1.3s;">★</span>
+              <span class="title-sparkle text-2xl -bottom-2 -right-6" style="animation-delay: 1.8s;">✦</span>
+              <span class="graffiti-word text-5xl sm:text-6xl" data-text="Juliet’s">Juliet’s</span>
+              <span class="graffiti-word graffiti-word-tiles text-5xl sm:text-6xl" data-text="Tiles">Tiles</span>
+            </span>
+          </h1>
+          <p class="mt-2 font-playful text-xs sm:text-sm text-white/95">
+            Toca las teclas al ritmo · Pantalla táctil o teclado <span class="font-bold text-white">D · F · J · K</span>
+          </p>
         </div>
-        <h1 class="w-full flex justify-center" aria-label="Juliet’s Tiles">
-          <span class="graffiti-title-wrap">
-            <span class="title-sparkle text-2xl -top-3 -left-6" style="animation-delay: 0s;">✦</span>
-            <span class="title-sparkle text-lg top-1 -right-7" style="animation-delay: 0.7s;">★</span>
-            <span class="title-sparkle text-xl bottom-0 -left-5" style="animation-delay: 1.3s;">★</span>
-            <span class="title-sparkle text-2xl -bottom-2 -right-6" style="animation-delay: 1.8s;">✦</span>
-            <span class="graffiti-word text-5xl sm:text-6xl" data-text="Juliet’s">Juliet’s</span>
-            <span class="graffiti-word graffiti-word-tiles text-5xl sm:text-6xl" data-text="Tiles">Tiles</span>
-          </span>
-        </h1>
-        <p class="mt-2 font-playful text-xs sm:text-sm text-white/95">
-          Toca las teclas al ritmo · Pantalla táctil o teclado <span class="font-bold text-white">D · F · J · K</span>
-        </p>
-      </div>
 
-      <div class="my-4 flex flex-col gap-3">
-        <div class="font-playful text-xs font-bold uppercase tracking-wider text-pink-100 px-1 flex items-center justify-between">
-          <span>Elige una canción</span>
-          <span class="text-[10px] text-white/80">3 Clásicos</span>
+        <div class="flex flex-col gap-2.5">
+          <div class="font-playful text-xs font-bold uppercase tracking-wider text-white/95 px-1 flex items-center justify-between">
+            <span>Elige una canción</span>
+            <span class="text-[10px] text-white/85">3 Clásicos</span>
+          </div>
+          <div id="songList" class="flex flex-col gap-3"></div>
         </div>
-        <div id="songList" class="flex flex-col gap-3"></div>
-      </div>
 
-      <div class="flex flex-col gap-2">
         <button id="btnPlay" type="button" class="btn-primary font-playful w-full py-4 rounded-full text-white font-bold text-xl tracking-wide uppercase cursor-pointer">
           JUGAR
         </button>
-        <div class="text-center font-playful text-[11px] text-pink-100/90">
-          ¡Las teclas comenzarán a bajar al instante!
-        </div>
+      </div>
+
+      <div class="pt-2 text-center font-playful text-[11px] text-white/90">
+        ¡Las teclas comenzarán a bajar al instante!
       </div>
     </div>
 
