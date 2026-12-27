@@ -221,16 +221,15 @@
     return { isRecord: isRecord, best: best };
   }
 
-  function renderAwardsHTML(awardsCount, sizeClass) {
-    const cls = sizeClass || 'text-xs';
-    if (awardsCount >= 4) {
-      const crowns = Math.min(3, awardsCount - 3);
-      return [0, 1, 2].map(function (i) {
-        return i < crowns
-          ? '<span class="' + cls + ' text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.85)] pop-in">♛</span>'
-          : '<span class="' + cls + ' text-white/30">♛</span>';
-      }).join('');
-    }
+    function renderAwardsHTML(awardsCount, sizeClass) {
+    const cls = sizeClass || 'text-2xl';
+    const filledStars = Math.max(0, Math.min(3, Number(awardsCount) || 0));
+    return [0, 1, 2].map(function (i) {
+      return i < filledStars
+        ? '<span class="' + cls + ' text-yellow-300 drop-shadow-[0_0_10px_rgba(253,224,71,0.95)] pop-in">★</span>'
+        : '<span class="' + cls + ' text-white/35">★</span>';
+    }).join('');
+  }
     return [0, 1, 2].map(function (i) {
       return i < awardsCount
         ? '<span class="' + cls + ' text-yellow-300 drop-shadow-[0_0_8px_rgba(253,224,71,0.8)] pop-in">★</span>'
@@ -259,9 +258,10 @@
           '</div>' +
         '</div>' +
         '<div class="text-right shrink-0 flex flex-col items-end gap-0.5">' +
-          '<div class="leading-none tracking-wider ' + (isSelected ? 'text-amber-300' : 'text-white/60') + '">' + renderAwardsHTML(best.awards, 'text-2xl') + '</div>' +
+          '<div class="leading-none tracking-wider">' + renderAwardsHTML(best.awards, 'text-2xl') + '</div>' +
           '<div class="text-sm font-black text-white leading-tight">' + (best.score > 0 ? best.score : '—') + '</div>' +
         '</div>';
+
 
 
       card.addEventListener('click', function () {
