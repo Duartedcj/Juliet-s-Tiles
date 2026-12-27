@@ -981,7 +981,7 @@
       lane = (lane + move) % 4;
       const note = scale[(stepSeed >>> 3) % scale.length];
       const isHold = (i % 8 === 7);
-      const beats = isHold ? 1.4 : ((i % 4 === 3) ? 0.75 : 0.5);
+      const beats = isHold ? 1.8 : ((i % 4 === 3) ? 1.25 : 1.0);
       notes.push([note, beats, lane, isHold]);
     }
     return notes;
