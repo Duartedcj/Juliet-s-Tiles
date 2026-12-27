@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;600;700;800;900&family=Titan+One&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
     html, body {
       margin: 0;
@@ -129,88 +129,6 @@
     .pop-in {
       animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
-
-    /* Tipografía caricatura / grafiti para Juliet’s Tiles */
-    .font-cartoon {
-      font-family: 'Titan One', 'Fredoka', 'Comic Sans MS', cursive, sans-serif;
-    }
-    .font-playful {
-      font-family: 'Fredoka', 'Inter', system-ui, sans-serif;
-    }
-
-    .graffiti-title-wrap {
-      position: relative;
-      display: inline-flex;
-      flex-direction: column;
-      align-items: center;
-      line-height: 0.92;
-      transform: rotate(-2.5deg);
-      animation: titleFloat 3.4s ease-in-out infinite;
-      margin: 0.25rem 0 0.5rem;
-    }
-
-    @keyframes titleFloat {
-      0%, 100% { transform: rotate(-2.5deg) translateY(0px) scale(1); }
-      50% { transform: rotate(-1deg) translateY(-6px) scale(1.03); }
-    }
-
-    .graffiti-word {
-      position: relative;
-      font-family: 'Titan One', 'Fredoka', cursive, sans-serif;
-      font-weight: 400;
-      letter-spacing: 0.02em;
-      color: #ffffff;
-      -webkit-text-stroke: 6px #4c1d95;
-      paint-order: stroke fill;
-      filter: drop-shadow(0 6px 0 #3b0764) drop-shadow(0 12px 22px rgba(217, 70, 239, 0.65));
-      display: inline-block;
-    }
-
-    .graffiti-word::after {
-      content: attr(data-text);
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, #ffffff 0%, #fae8ff 34%, #f0abfc 62%, #d946ef 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      -webkit-text-stroke: 0 transparent;
-      pointer-events: none;
-    }
-
-    .graffiti-word-tiles {
-      margin-top: -4px;
-      transform: rotate(2deg);
-    }
-
-    .graffiti-word-tiles::after {
-      background: linear-gradient(180deg, #ffffff 0%, #fce7f3 36%, #f472b6 66%, #c026d3 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-
-    .title-sparkle {
-      position: absolute;
-      color: #ffffff;
-      text-shadow: 0 0 12px rgba(240, 171, 252, 0.95), 0 0 22px rgba(217, 70, 239, 0.85);
-      pointer-events: none;
-      animation: sparklePop 2.2s ease-in-out infinite;
-    }
-
-    @keyframes sparklePop {
-      0%, 100% { transform: scale(0.75) rotate(0deg); opacity: 0.65; }
-      50% { transform: scale(1.25) rotate(18deg); opacity: 1; }
-    }
-
-    .hud-cartoon-title {
-      font-family: 'Titan One', 'Fredoka', cursive, sans-serif;
-      color: #a21caf;
-      letter-spacing: 0.02em;
-      -webkit-text-stroke: 2.5px #ffffff;
-      paint-order: stroke fill;
-      filter: drop-shadow(0 1px 3px rgba(76, 29, 149, 0.35));
-    }
   </style>
 </head>
 <body>
@@ -268,7 +186,7 @@
         </div>
         <div class="flex justify-between items-center mt-1 px-0.5 text-sm">
           <div class="flex items-center gap-1.5 min-w-0 max-w-[60%]">
-            <span class="hud-cartoon-title text-[12px] tracking-tight shrink-0">Juliet’s Tiles</span>
+            <span class="text-[11px] font-black tracking-tight text-fuchsia-700 shrink-0">Juliet’s Tiles</span>
             <span class="text-purple-400 text-[10px]">•</span>
             <span id="songHudLabel" class="text-[11px] font-bold text-purple-900 truncate">Oda a la Alegría</span>
           </div>
@@ -284,37 +202,31 @@
     <!-- Pantalla de Inicio -->
     <div id="startScreen" class="overlay-panel absolute inset-0 z-30 flex flex-col justify-between p-5 overflow-y-auto">
       <div class="pt-4 text-center">
-        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-white/25 border border-white/60 text-[11px] font-playful font-bold tracking-widest uppercase text-white mb-3 shadow-[0_0_16px_rgba(240,171,252,0.45)]">
+        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-white/25 border border-white/60 text-[11px] font-bold tracking-widest uppercase text-white mb-3 shadow-[0_0_16px_rgba(240,171,252,0.45)]">
           <span>♪ Piano Mágico</span>
         </div>
-        <h1 class="w-full flex justify-center" aria-label="Juliet’s Tiles">
-          <span class="graffiti-title-wrap">
-            <span class="title-sparkle text-2xl -top-3 -left-6" style="animation-delay: 0s;">✦</span>
-            <span class="title-sparkle text-lg top-1 -right-7" style="animation-delay: 0.7s;">★</span>
-            <span class="title-sparkle text-xl bottom-0 -left-5" style="animation-delay: 1.3s;">★</span>
-            <span class="title-sparkle text-2xl -bottom-2 -right-6" style="animation-delay: 1.8s;">✦</span>
-            <span class="graffiti-word text-5xl sm:text-6xl" data-text="Juliet’s">Juliet’s</span>
-            <span class="graffiti-word graffiti-word-tiles text-5xl sm:text-6xl" data-text="Tiles">Tiles</span>
-          </span>
+        <h1 class="text-4xl sm:text-5xl font-black tracking-tight leading-tight text-white drop-shadow-[0_4px_24px_rgba(232,121,249,0.75)]">
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-white via-fuchsia-100 to-pink-200">Juliet’s</span>
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-200 via-white to-purple-100">Tiles</span>
         </h1>
-        <p class="mt-2 font-playful text-xs sm:text-sm text-white/95">
-          Toca las teclas al ritmo · Pantalla táctil o teclado <span class="font-bold text-white">D · F · J · K</span>
+        <p class="mt-2 text-xs sm:text-sm text-white/90">
+          Toca las teclas al ritmo · Pantalla táctil o teclado <span class="font-extrabold text-white">D · F · J · K</span>
         </p>
       </div>
 
       <!-- Selector de canciones -->
       <div class="my-4 flex flex-col gap-3">
-        <div class="font-playful text-xs font-bold uppercase tracking-wider text-white/85 px-1">
+        <div class="text-xs font-bold uppercase tracking-wider text-white/80 px-1">
           Elige una canción
         </div>
         <div id="songList" class="flex flex-col gap-2.5"></div>
       </div>
 
       <div class="pb-2 flex flex-col gap-2.5">
-        <button id="btnPlay" type="button" class="btn-primary font-playful w-full py-4 rounded-full text-white font-bold text-xl tracking-wide uppercase cursor-pointer">
+        <button id="btnPlay" type="button" class="btn-primary w-full py-4 rounded-full text-white font-extrabold text-lg tracking-wide uppercase cursor-pointer">
           JUGAR
         </button>
-        <div class="text-center font-playful text-[11px] text-white/85">
+        <div class="text-center text-[11px] text-white/80">
           ¡Las teclas comenzarán a bajar al instante!
         </div>
       </div>
@@ -323,7 +235,7 @@
     <!-- Pantalla de Pausa -->
     <div id="pauseScreen" class="overlay-panel absolute inset-0 z-40 hidden flex-col items-center justify-center p-6 text-center">
       <div class="w-full max-w-xs rounded-3xl bg-purple-950/75 border border-white/45 p-6 shadow-[0_20px_50px_rgba(76,29,149,0.6)]">
-        <div class="font-cartoon text-sm tracking-wide text-fuchsia-200 mb-1">Juliet’s Tiles</div>
+        <div class="text-[11px] font-bold uppercase tracking-widest text-fuchsia-200 mb-1">Juliet’s Tiles</div>
         <h2 class="text-3xl font-black text-white mb-1">Pausa</h2>
         <p id="pauseSongName" class="text-sm text-fuchsia-100 mb-6">Oda a la Alegría</p>
         <div class="flex flex-col gap-3">
@@ -343,7 +255,7 @@
     <!-- Pantalla de Game Over -->
     <div id="gameOverScreen" class="overlay-panel absolute inset-0 z-40 hidden flex-col items-center justify-center p-6 text-center">
       <div class="w-full max-w-sm rounded-3xl bg-purple-950/78 border border-white/45 p-6 shadow-[0_20px_55px_rgba(76,29,149,0.65)]">
-        <div class="font-cartoon text-sm tracking-wide text-fuchsia-200 mb-2">Juliet’s Tiles</div>
+        <div class="text-[11px] font-extrabold uppercase tracking-widest text-fuchsia-200 mb-2">Juliet’s Tiles</div>
         <div id="gameOverReason" class="inline-block px-3.5 py-1 rounded-full bg-fuchsia-500/35 border border-white/40 text-white text-xs font-bold uppercase tracking-wider mb-3">
           ¡Fin de partida!
         </div>
@@ -890,28 +802,6 @@
         if (combo >= 2) {
           comboBadge.textContent = 'x' + mult + ' · COMBO ' + combo;
           comboBadge.style.opacity = '1';
-        } else {
-          comboBadge.style.opacity = '0';
-        }
-
-        const lapDuration = Math.max(1, scheduledEndTime - (lap === 1 ? 0.95 : 0));
-        const lapProgress = Math.min(1, Math.max(0, (songTime - (lap === 1 ? 0.95 : 0)) / lapDuration));
-        progressFill.style.width = Math.round(lapProgress * 100) + '%';
-
-        const prevAwards = awardsReached;
-        if (lap === 1) {
-          if (lapProgress >= 0.95) awardsReached = Math.max(awardsReached, 3);
-          else if (lapProgress >= 0.65) awardsReached = Math.max(awardsReached, 2);
-          else if (lapProgress >= 0.3) awardsReached = Math.max(awardsReached, 1);
-        } else {
-          awardsReached = Math.min(6, 3 + lap - 1);
-        }
-
-        if (awardsReached !== prevAwards || hudAwards.childElementCount === 0) {
-          hudAwards.innerHTML = renderAwardsHTML(awardsReached, 'text-base');
-        }
-      }
-
       function spawnEnergyRing(x, y, color) {
         energyRings.push({
           x: x,
