@@ -258,10 +258,11 @@
             '<div class="text-xs text-white/85 truncate">' + song.composer + ' · ' + song.bpm + ' BPM</div>' +
           '</div>' +
         '</div>' +
-        '<div class="text-right shrink-0">' +
-          '<div class="text-xs tracking-wider ' + (isSelected ? 'text-amber-300' : 'text-white/60') + '">' + renderAwardsHTML(best.awards, 'text-xs') + '</div>' +
-          '<div class="text-sm font-black text-white">' + (best.score > 0 ? best.score : '—') + '</div>' +
+        '<div class="text-right shrink-0 flex flex-col items-end gap-0.5">' +
+          '<div class="leading-none tracking-wider ' + (isSelected ? 'text-amber-300' : 'text-white/60') + '">' + renderAwardsHTML(best.awards, 'text-2xl') + '</div>' +
+          '<div class="text-sm font-black text-white leading-tight">' + (best.score > 0 ? best.score : '—') + '</div>' +
         '</div>';
+
 
       card.addEventListener('click', function () {
         selectedSongIndex = idx;
