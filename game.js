@@ -61,6 +61,36 @@
     }
   };
 
+  const bgm = {
+    audio: new Audio(),
+    currentSrc: '',
+    play(src, startSec) {
+      if (!src) return;
+      if (this.currentSrc !== src) {
+        this.audio.src = src;
+        this.currentSrc = src;
+      }
+      this.audio.muted = Boolean(synth.muted);
+      this.audio.currentTime = Math.max(0, startSec || 0);
+      this.audio.play().catch(function () {});
+    },
+    pause() {
+      this.audio.pause();
+    },
+    resume() {
+      if (this.currentSrc && !synth.muted) {
+        this.audio.play().catch(function () {});
+      }
+    },
+    stop() {
+      this.audio.pause();
+      this.audio.currentTime = 0;
+    },
+    syncMute() {
+      this.audio.muted = Boolean(synth.muted);
+    }
+  };
+
   const DEFAULT_SONGS = [
     {
       id: 'ode_to_joy',
@@ -118,6 +148,22 @@
         ['D5', 1, 1], ['F#5', 1, 3], ['E5', 1, 2], ['A5', 1, 3],
         ['F#5', 1, 2], ['D5', 1, 1], ['G5', 1, 3], ['E5', 1.5, 2, true],
         ['D5', 2, 1, true]
+      ]
+    },
+    {
+      id: 'mi_cancion_mp3',
+      title: 'Mi Canción',
+      composer: 'Original',
+      difficulty: 'Media',
+      diffColor: 'text-fuchsia-200 bg-fuchsia-500/25 border-fuchsia-300/40',
+      bpm: 120,
+      baseSpeed: 390,
+      audioSrc: './audio/mi-cancion.mp3',
+      muteSynth: true,
+      notes: [
+        ['E4', 0.5, 0], ['G4', 0.5, 1], ['A4', 0.5, 2], ['B4', 0.5, 3],
+        ['A4', 0.5, 2], ['G4', 0.5, 1], ['E4', 1.0, 0, true],
+        ['D4', 0.5, 1], ['F4', 0.5, 2], ['A4', 0.5, 3], ['G4', 1.0, 2, true]
       ]
     }
   ];
@@ -259,7 +305,7 @@
       card.addEventListener('click', function () {
         selectedSongIndex = idx;
         renderSongList();
-        if (synth.playNote && song.notes && song.notes[0]) {
+        if (!song.muteSynth && synth.playNote && song.notes && song.notes[0]) {
           synth.playNote(song.notes[0][0], 0.25);
         }
       });
@@ -345,6 +391,11 @@
 
     appendSongLap(0.95, speedMultiplier);
 
+    bgm.stop();
+    if (currentSong.audioSrc) {
+      bgm.play(currentSong.audioSrc, 0);
+    }
+
     gameState = 'playing';
     if (startScreen) startScreen.classList.add('hidden');
     if (pauseScreen) { pauseScreen.classList.add('hidden'); pauseScreen.classList.remove('flex'); }
@@ -359,6 +410,7 @@
   function togglePause() {
     if (gameState === 'playing') {
       gameState = 'paused';
+      bgm.pause();
       if (pauseSongName) pauseSongName.textContent = currentSong.title;
       if (pauseScreen) { pauseScreen.classList.remove('hidden'); pauseScreen.classList.add('flex'); }
     } else if (gameState === 'paused') {
@@ -370,10 +422,12 @@
     if (gameState !== 'paused') return;
     lastFrameTime = performance.now();
     gameState = 'playing';
+    bgm.resume();
     if (pauseScreen) { pauseScreen.classList.add('hidden'); pauseScreen.classList.remove('flex'); }
   }
 
   function backToMenu() {
+    bgm.stop();
     gameState = 'menu';
     if (hud) hud.classList.add('hidden');
     if (pauseScreen) { pauseScreen.classList.add('hidden'); pauseScreen.classList.remove('flex'); }
@@ -384,6 +438,7 @@
 
   function triggerGameOver(reasonText) {
     if (gameState === 'gameover') return;
+    bgm.stop();
     gameState = 'gameover';
     if (synth.playMiss) synth.playMiss();
 
@@ -525,7 +580,9 @@
     if (candidate) {
       const b = getTileBounds(candidate);
       if (b.bottomY > -40 && b.topY < height + 30) {
-        if (synth.playNote) synth.playNote(candidate.noteName, candidate.durationSec);
+        if (!currentSong.muteSynth && synth.playNote) {
+          synth.playNote(candidate.noteName, candidate.durationSec);
+        }
         if (candidate.isHold) {
           candidate.state = 'holding';
           if (isPointer) activePointers.set(sourceId, { lane, tile: candidate });
@@ -603,6 +660,7 @@
     btnMute.addEventListener('click', function () {
       const nextMuted = !synth.muted;
       synth.setMuted(nextMuted);
+      bgm.syncMute();
       if (iconSoundOn) iconSoundOn.classList.toggle('hidden', nextMuted);
       if (iconSoundOff) iconSoundOff.classList.toggle('hidden', !nextMuted);
     });
