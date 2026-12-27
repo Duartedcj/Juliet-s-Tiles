@@ -149,22 +149,6 @@
         ['F#5', 1, 2], ['D5', 1, 1], ['G5', 1, 3], ['E5', 1.5, 2, true],
         ['D5', 2, 1, true]
       ]
-    },
-    {
-      id: 'mi_cancion_mp3',
-      title: 'Mi Canción',
-      composer: 'Original',
-      difficulty: 'Media',
-      diffColor: 'text-fuchsia-200 bg-fuchsia-500/25 border-fuchsia-300/40',
-      bpm: 120,
-      baseSpeed: 390,
-      audioSrc: './audio/mi-cancion.mp3',
-      muteSynth: true,
-      notes: [
-        ['E4', 0.5, 0], ['G4', 0.5, 1], ['A4', 0.5, 2], ['B4', 0.5, 3],
-        ['A4', 0.5, 2], ['G4', 0.5, 1], ['E4', 1.0, 0, true],
-        ['D4', 0.5, 1], ['F4', 0.5, 2], ['A4', 0.5, 3], ['G4', 1.0, 2, true]
-      ]
     }
   ];
 
@@ -185,6 +169,7 @@
 
   const startScreen = document.getElementById('startScreen');
   const songListEl = document.getElementById('songList');
+  const songCountLabel = document.getElementById('songCountLabel');
   const btnPlay = document.getElementById('btnPlay');
 
   const pauseScreen = document.getElementById('pauseScreen');
@@ -974,6 +959,33 @@
     requestAnimationFrame(gameLoop);
   }
 
+  function hashString(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function buildNotesFromTitle(title) {
+    const seed = hashString(title);
+    const scale = ['C4', 'D4', 'E4', 'G4', 'A4', 'C5'];
+    const notes = [];
+    let lane = seed % 4;
+
+    for (let i = 0; i < 32; i++) {
+      const stepSeed = (seed + i * 2654435761) >>> 0;
+      const move = (stepSeed % 3) === 0 ? 2 : 1;
+      lane = (lane + move) % 4;
+      const note = scale[(stepSeed >>> 3) % scale.length];
+      const isHold = (i % 8 === 7);
+      const beats = isHold ? 1.4 : ((i % 4 === 3) ? 0.75 : 0.5);
+      notes.push([note, beats, lane, isHold]);
+    }
+    return notes;
+  }
+
   resizeCanvas();
   renderSongList();
   requestAnimationFrame(gameLoop);
@@ -983,10 +995,45 @@
       if (Array.isArray(loaded) && loaded.length) {
         SONGS = loaded;
         currentSong = SONGS[selectedSongIndex] || SONGS[0];
+        if (songCountLabel) songCountLabel.textContent = SONGS.length + ' Pistas';
         renderSongList();
       }
     }).catch(function () {
       renderSongList();
     });
   }
+
+  fetch('./audio/playlist.json', { cache: 'no-store' })
+    .then(function (res) {
+      if (!res.ok) throw new Error('no playlist');
+      return res.json();
+    })
+    .then(function (items) {
+      if (!Array.isArray(items) || !items.length) return;
+      const existingIds = new Set(SONGS.map(function (s) { return s.id; }));
+      const mapped = items
+        .filter(function (item) { return item && !existingIds.has(item.id); })
+        .map(function (item, i) {
+          const title = item.title || ('Pista ' + (i + 1));
+          return {
+            id: item.id || ('remote_' + i),
+            title: title,
+            composer: item.composer || 'Vercel',
+            difficulty: item.difficulty || 'MP3',
+            bpm: Number(item.bpm) || 124,
+            baseSpeed: Number(item.baseSpeed) || 400,
+            audioSrc: item.audioSrc,
+            muteSynth: item.muteSynth !== false,
+            notes: Array.isArray(item.notes) && item.notes.length
+              ? item.notes
+              : buildNotesFromTitle(title)
+          };
+        });
+
+      if (!mapped.length) return;
+      SONGS = SONGS.concat(mapped);
+      if (songCountLabel) songCountLabel.textContent = SONGS.length + ' Pistas';
+      renderSongList();
+    })
+    .catch(function () {});
 })();
