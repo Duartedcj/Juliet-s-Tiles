@@ -35,7 +35,15 @@ const state = {
   floatingTexts: [],
   activePointers: new Map(),
   lastFrameTime: 0,
-  failReason: ''
+  failReason: '',
+  bgStars: Array.from({ length: 30 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    size: 1.5 + Math.random() * 3.4,
+    speedY: 0.015 + Math.random() * 0.035,
+    phase: Math.random() * Math.PI * 2,
+    blinkSpeed: 1.2 + Math.random() * 2.4
+  }))
 };
 
 const menuOverlay = document.getElementById('menuOverlay');
@@ -84,6 +92,7 @@ function renderSongList() {
       <div class="awards">${formatAwards(rec.stars, rec.crowns)}</div>
     `;
     card.onclick = () => {
+      audio.unlock();
       state.selectedSongIndex = idx;
       renderSongList();
     };
@@ -300,6 +309,7 @@ function handleLaneRelease(pointerId) {
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  audio.unlock();
   if (state.mode !== 'playing') return;
   const rect = canvas.getBoundingClientRect();
   const x = e.clientX - rect.left;
@@ -326,6 +336,15 @@ window.addEventListener('keyup', (e) => {
 });
 
 function update(dt) {
+  for (const st of state.bgStars) {
+    st.y += st.speedY * dt;
+    st.phase += st.blinkSpeed * dt;
+    if (st.y > 1.05) {
+      st.y = -0.05;
+      st.x = Math.random();
+    }
+  }
+
   if (state.mode !== 'playing') return;
   const song = SONGS[state.selectedSongIndex];
   const viewH = canvas.getBoundingClientRect().height;
@@ -436,6 +455,15 @@ function draw() {
   bgGrad.addColorStop(1, '#edd0ff');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, w, h);
+
+  for (const st of state.bgStars) {
+    const alpha = 0.22 + 0.68 * (0.5 + 0.5 * Math.sin(st.phase));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#ffffff';
+    drawStar(st.x * w, st.y * h, 4, st.size * 2.1, st.size * 0.7);
+    ctx.restore();
+  }
 
   for (let i = 0; i < LANE_COUNT; i++) {
     const x = i * laneW;
@@ -603,6 +631,7 @@ document.getElementById('menuOverBtn').onclick = returnToMenu;
 document.getElementById('muteBtn').onclick = (e) => {
   audio.muted = !audio.muted;
   e.currentTarget.textContent = audio.muted ? '🔇' : '🔊';
+  if (!audio.muted) audio.unlock();
 };
 
 (async function init() {
