@@ -5,7 +5,7 @@
     "composer": "MYERA",
     "difficulty": "MP3",
     "bpm": 124,
-    "baseSpeed": 400,
+    "baseSpeed": 250,
     "audioSrc": "./audio/MYERA%20-%20TORNADO.mp3",
     "muteSynth": true
   }
