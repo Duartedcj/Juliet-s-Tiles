@@ -1,0 +1,12 @@
+[
+  {
+    "id": "myera_tornado",
+    "title": "Tornado",
+    "composer": "MYERA",
+    "difficulty": "MP3",
+    "bpm": 124,
+    "baseSpeed": 400,
+    "audioSrc": "./audio/MYERA%20-%20TORNADO.mp3",
+    "muteSynth": true
+  }
+]
