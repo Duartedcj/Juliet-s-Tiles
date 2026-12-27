@@ -1,11 +1,133 @@
 (function () {
   'use strict';
 
-  const synth = new window.PianoSynth();
-  let SONGS = window.FALLBACK_SONGS.slice();
+  const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const NOTE_FREQS = {};
+  for (let o = 1; o <= 7; o++) {
+    for (let i = 0; i < 12; i++) {
+      NOTE_FREQS[NOTE_NAMES[i] + o] = 440 * Math.pow(2, ((o + 1) * 12 + i - 69) / 12);
+    }
+  }
+
+  const synth = window.PianoSynth ? new window.PianoSynth() : {
+    ctx: null,
+    muted: false,
+    ensureContext() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!this.ctx) this.ctx = new AC();
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(function () {});
+      } catch (e) {}
+    },
+    setMuted(m) { this.muted = Boolean(m); },
+    playNote(note, dur) {
+      if (this.muted) return;
+      try {
+        this.ensureContext();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime + 0.004;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(NOTE_FREQS[note] || 440, now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.28, now + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.3, (dur || 0.4) + 0.25));
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + (dur || 0.4) + 0.3);
+      } catch (e) {}
+    },
+    playMiss() {
+      if (this.muted) return;
+      try {
+        this.ensureContext();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(70, now + 0.22);
+        g.gain.setValueAtTime(0.18, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      } catch (e) {}
+    }
+  };
+
+  const DEFAULT_SONGS = [
+    {
+      id: 'ode_to_joy',
+      title: 'Oda a la Alegría',
+      composer: 'L. v. Beethoven',
+      difficulty: 'Fácil',
+      diffColor: 'text-emerald-200 bg-emerald-500/25 border-emerald-300/40',
+      bpm: 112,
+      baseSpeed: 340,
+      notes: [
+        ['E4', 1, 1], ['E4', 1, 1], ['F4', 1, 2], ['G4', 1, 3],
+        ['G4', 1, 3], ['F4', 1, 2], ['E4', 1, 1], ['D4', 1, 0],
+        ['C4', 1, 0], ['C4', 1, 0], ['D4', 1, 1], ['E4', 1, 2],
+        ['E4', 1.5, 2, true], ['D4', 0.5, 1], ['D4', 2, 1, true],
+        ['E4', 1, 2], ['E4', 1, 2], ['F4', 1, 3], ['G4', 1, 3],
+        ['G4', 1, 2], ['F4', 1, 1], ['E4', 1, 1], ['D4', 1, 0],
+        ['C4', 1, 0], ['C4', 1, 1], ['D4', 1, 2], ['E4', 1, 3],
+        ['D4', 1.5, 1, true], ['C4', 0.5, 0], ['C4', 2, 0, true]
+      ]
+    },
+    {
+      id: 'fur_elise',
+      title: 'Para Elisa',
+      composer: 'L. v. Beethoven',
+      difficulty: 'Media',
+      diffColor: 'text-amber-200 bg-amber-500/25 border-amber-300/40',
+      bpm: 126,
+      baseSpeed: 390,
+      notes: [
+        ['E5', 0.6, 3], ['D#5', 0.6, 2], ['E5', 0.6, 3], ['D#5', 0.6, 2],
+        ['E5', 0.6, 3], ['B4', 0.6, 1], ['D5', 0.6, 2], ['C5', 0.6, 1],
+        ['A4', 1.5, 0, true], ['C4', 0.6, 0], ['E4', 0.6, 1], ['A4', 0.6, 2],
+        ['B4', 1.5, 3, true], ['E4', 0.6, 1], ['G#4', 0.6, 2], ['B4', 0.6, 3],
+        ['C5', 1.5, 2, true], ['E4', 0.6, 0],
+        ['E5', 0.6, 3], ['D#5', 0.6, 2], ['E5', 0.6, 3], ['D#5', 0.6, 2],
+        ['E5', 0.6, 3], ['B4', 0.6, 1], ['D5', 0.6, 2], ['C5', 0.6, 1],
+        ['A4', 1.6, 0, true]
+      ]
+    },
+    {
+      id: 'canon_in_d',
+      title: 'Canon en Re',
+      composer: 'J. Pachelbel',
+      difficulty: 'Difícil',
+      diffColor: 'text-rose-200 bg-rose-500/25 border-rose-300/40',
+      bpm: 136,
+      baseSpeed: 440,
+      notes: [
+        ['F#5', 1, 3], ['E5', 1, 2], ['D5', 1, 1], ['C#5', 1, 0],
+        ['B4', 1, 1], ['A4', 1, 0], ['B4', 1, 2], ['C#5', 1, 3],
+        ['D5', 0.55, 1], ['F#5', 0.55, 3], ['A5', 0.55, 2], ['G5', 0.55, 3],
+        ['F#5', 0.55, 2], ['D5', 0.55, 1], ['F#5', 0.55, 3], ['E5', 0.55, 2],
+        ['D5', 0.55, 1], ['B4', 0.55, 0], ['D5', 0.55, 1], ['A4', 0.55, 0],
+        ['G4', 0.55, 0], ['B4', 0.55, 1], ['C#5', 0.55, 2], ['A4', 0.55, 3],
+        ['D5', 1, 1], ['F#5', 1, 3], ['E5', 1, 2], ['A5', 1, 3],
+        ['F#5', 1, 2], ['D5', 1, 1], ['G5', 1, 3], ['E5', 1.5, 2, true],
+        ['D5', 2, 1, true]
+      ]
+    }
+  ];
+
+  let SONGS = (Array.isArray(window.FALLBACK_SONGS) && window.FALLBACK_SONGS.length)
+    ? window.FALLBACK_SONGS.slice()
+    : DEFAULT_SONGS.slice();
 
   const canvas = document.getElementById('gameCanvas');
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas ? canvas.getContext('2d') : null;
 
   const hud = document.getElementById('hud');
   const scoreText = document.getElementById('scoreText');
@@ -100,7 +222,7 @@
   }
 
   function renderAwardsHTML(awardsCount, sizeClass) {
-    const cls = sizeClass || 'text-base';
+    const cls = sizeClass || 'text-xs';
     if (awardsCount >= 4) {
       const crowns = Math.min(3, awardsCount - 3);
       return [0, 1, 2].map(function (i) {
@@ -144,13 +266,16 @@
       card.addEventListener('click', function () {
         selectedSongIndex = idx;
         renderSongList();
-        synth.playNote(song.notes[0][0], 0.25);
+        if (synth.playNote && song.notes && song.notes[0]) {
+          synth.playNote(song.notes[0][0], 0.25);
+        }
       });
       songListEl.appendChild(card);
     });
   }
 
   function resizeCanvas() {
+    if (!canvas || !ctx) return;
     const parent = canvas.parentElement;
     if (!parent) return;
     const rect = parent.getBoundingClientRect();
@@ -200,7 +325,7 @@
   }
 
   function startGame() {
-    synth.ensureContext();
+    if (synth.ensureContext) synth.ensureContext();
     resizeCanvas();
 
     currentSong = SONGS[selectedSongIndex] || SONGS[0];
@@ -228,14 +353,12 @@
     appendSongLap(0.95, speedMultiplier);
 
     gameState = 'playing';
-    startScreen.classList.add('hidden');
-    pauseScreen.classList.add('hidden');
-    pauseScreen.classList.remove('flex');
-    gameOverScreen.classList.add('hidden');
-    gameOverScreen.classList.remove('flex');
-    hud.classList.remove('hidden');
+    if (startScreen) startScreen.classList.add('hidden');
+    if (pauseScreen) { pauseScreen.classList.add('hidden'); pauseScreen.classList.remove('flex'); }
+    if (gameOverScreen) { gameOverScreen.classList.add('hidden'); gameOverScreen.classList.remove('flex'); }
+    if (hud) hud.classList.remove('hidden');
 
-    songHudLabel.textContent = currentSong.title;
+    if (songHudLabel) songHudLabel.textContent = currentSong.title;
     updateHUD();
     updateBackgroundTint();
   }
@@ -243,9 +366,8 @@
   function togglePause() {
     if (gameState === 'playing') {
       gameState = 'paused';
-      pauseSongName.textContent = currentSong.title;
-      pauseScreen.classList.remove('hidden');
-      pauseScreen.classList.add('flex');
+      if (pauseSongName) pauseSongName.textContent = currentSong.title;
+      if (pauseScreen) { pauseScreen.classList.remove('hidden'); pauseScreen.classList.add('flex'); }
     } else if (gameState === 'paused') {
       resumeGame();
     }
@@ -255,65 +377,66 @@
     if (gameState !== 'paused') return;
     lastFrameTime = performance.now();
     gameState = 'playing';
-    pauseScreen.classList.add('hidden');
-    pauseScreen.classList.remove('flex');
+    if (pauseScreen) { pauseScreen.classList.add('hidden'); pauseScreen.classList.remove('flex'); }
   }
 
   function backToMenu() {
     gameState = 'menu';
-    hud.classList.add('hidden');
-    pauseScreen.classList.add('hidden');
-    pauseScreen.classList.remove('flex');
-    gameOverScreen.classList.add('hidden');
-    gameOverScreen.classList.remove('flex');
-    startScreen.classList.remove('hidden');
+    if (hud) hud.classList.add('hidden');
+    if (pauseScreen) { pauseScreen.classList.add('hidden'); pauseScreen.classList.remove('flex'); }
+    if (gameOverScreen) { gameOverScreen.classList.add('hidden'); gameOverScreen.classList.remove('flex'); }
+    if (startScreen) startScreen.classList.remove('hidden');
     renderSongList();
   }
 
   function triggerGameOver(reasonText) {
     if (gameState === 'gameover') return;
     gameState = 'gameover';
-    synth.playMiss();
+    if (synth.playMiss) synth.playMiss();
 
     const res = saveBestData(currentSong.id, score, awardsReached);
     const accuracy = (totalHits + totalMisses) > 0
       ? Math.round((totalHits / (totalHits + totalMisses)) * 100)
       : 100;
 
-    gameOverReason.textContent = reasonText;
-    gameOverSongTitle.textContent = currentSong.title;
-    finalScore.textContent = String(score);
-    finalAwards.innerHTML = renderAwardsHTML(awardsReached, 'text-4xl');
-    statBest.textContent = String(res.best.score);
-    statMaxCombo.textContent = String(maxCombo);
-    statAccuracy.textContent = accuracy + '%';
+    if (gameOverReason) gameOverReason.textContent = reasonText;
+    if (gameOverSongTitle) gameOverSongTitle.textContent = currentSong.title;
+    if (finalScore) finalScore.textContent = String(score);
+    if (finalAwards) finalAwards.innerHTML = renderAwardsHTML(awardsReached, 'text-4xl');
+    if (statBest) statBest.textContent = String(res.best.score);
+    if (statMaxCombo) statMaxCombo.textContent = String(maxCombo);
+    if (statAccuracy) statAccuracy.textContent = accuracy + '%';
 
-    if (res.isRecord && score > 0) newRecordBadge.classList.remove('hidden');
-    else newRecordBadge.classList.add('hidden');
+    if (newRecordBadge) {
+      if (res.isRecord && score > 0) newRecordBadge.classList.remove('hidden');
+      else newRecordBadge.classList.add('hidden');
+    }
 
-    gameOverScreen.classList.remove('hidden');
-    gameOverScreen.classList.add('flex');
+    if (gameOverScreen) { gameOverScreen.classList.remove('hidden'); gameOverScreen.classList.add('flex'); }
   }
 
   function updateBackgroundTint() {
+    if (!bgDynamic) return;
     if (lap >= 2) bgDynamic.style.filter = 'hue-rotate(28deg) saturate(1.22)';
     else if (combo >= 15) bgDynamic.style.filter = 'hue-rotate(-14deg) saturate(1.16)';
     else bgDynamic.style.filter = 'none';
   }
 
   function updateHUD() {
-    scoreText.textContent = String(score);
+    if (scoreText) scoreText.textContent = String(score);
     const mult = combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
-    if (combo >= 2) {
-      comboBadge.textContent = 'x' + mult + ' · COMBO ' + combo;
-      comboBadge.style.opacity = '1';
-    } else {
-      comboBadge.style.opacity = '0';
+    if (comboBadge) {
+      if (combo >= 2) {
+        comboBadge.textContent = 'x' + mult + ' · COMBO ' + combo;
+        comboBadge.style.opacity = '1';
+      } else {
+        comboBadge.style.opacity = '0';
+      }
     }
 
     const lapDuration = Math.max(1, scheduledEndTime - (lap === 1 ? 0.95 : 0));
     const lapProgress = Math.min(1, Math.max(0, (songTime - (lap === 1 ? 0.95 : 0)) / lapDuration));
-    progressFill.style.width = Math.round(lapProgress * 100) + '%';
+    if (progressFill) progressFill.style.width = Math.round(lapProgress * 100) + '%';
 
     const prevAwards = awardsReached;
     if (lap === 1) {
@@ -324,7 +447,7 @@
       awardsReached = Math.min(6, 3 + lap - 1);
     }
 
-    if (awardsReached !== prevAwards || hudAwards.childElementCount === 0) {
+    if (hudAwards && (awardsReached !== prevAwards || hudAwards.childElementCount === 0)) {
       hudAwards.innerHTML = renderAwardsHTML(awardsReached, 'text-base');
     }
   }
@@ -395,7 +518,7 @@
 
   function handleLanePress(lane, sourceId, isPointer) {
     if (gameState !== 'playing') return;
-    synth.ensureContext();
+    if (synth.ensureContext) synth.ensureContext();
     laneFlash[lane] = 1;
 
     let candidate = null;
@@ -409,7 +532,7 @@
     if (candidate) {
       const b = getTileBounds(candidate);
       if (b.bottomY > -40 && b.topY < height + 30) {
-        synth.playNote(candidate.noteName, candidate.durationSec);
+        if (synth.playNote) synth.playNote(candidate.noteName, candidate.durationSec);
         if (candidate.isHold) {
           candidate.state = 'holding';
           if (isPointer) activePointers.set(sourceId, { lane, tile: candidate });
@@ -434,23 +557,25 @@
     else activeKeys.delete(lane);
   }
 
-  canvas.addEventListener('pointerdown', function (e) {
-    e.preventDefault();
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const lane = Math.max(0, Math.min(LANE_COUNT - 1, Math.floor(x / laneWidth)));
-    handleLanePress(lane, e.pointerId, true);
-  });
+  if (canvas) {
+    canvas.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const lane = Math.max(0, Math.min(LANE_COUNT - 1, Math.floor(x / laneWidth)));
+      handleLanePress(lane, e.pointerId, true);
+    });
 
-  canvas.addEventListener('pointerup', function (e) {
-    const entry = activePointers.get(e.pointerId);
-    if (entry) handleLaneRelease(e.pointerId, entry.lane, true);
-  });
+    canvas.addEventListener('pointerup', function (e) {
+      const entry = activePointers.get(e.pointerId);
+      if (entry) handleLaneRelease(e.pointerId, entry.lane, true);
+    });
 
-  canvas.addEventListener('pointercancel', function (e) {
-    const entry = activePointers.get(e.pointerId);
-    if (entry) handleLaneRelease(e.pointerId, entry.lane, true);
-  });
+    canvas.addEventListener('pointercancel', function (e) {
+      const entry = activePointers.get(e.pointerId);
+      if (entry) handleLaneRelease(e.pointerId, entry.lane, true);
+    });
+  }
 
   window.addEventListener('keydown', function (e) {
     if (e.repeat) return;
@@ -473,20 +598,22 @@
     }
   });
 
-  btnPlay.addEventListener('click', startGame);
-  btnPause.addEventListener('click', togglePause);
-  btnResume.addEventListener('click', resumeGame);
-  btnRestartFromPause.addEventListener('click', startGame);
-  btnMenuFromPause.addEventListener('click', backToMenu);
-  btnRetry.addEventListener('click', startGame);
-  btnChooseSong.addEventListener('click', backToMenu);
+  if (btnPlay) btnPlay.addEventListener('click', startGame);
+  if (btnPause) btnPause.addEventListener('click', togglePause);
+  if (btnResume) btnResume.addEventListener('click', resumeGame);
+  if (btnRestartFromPause) btnRestartFromPause.addEventListener('click', startGame);
+  if (btnMenuFromPause) btnMenuFromPause.addEventListener('click', backToMenu);
+  if (btnRetry) btnRetry.addEventListener('click', startGame);
+  if (btnChooseSong) btnChooseSong.addEventListener('click', backToMenu);
 
-  btnMute.addEventListener('click', function () {
-    const nextMuted = !synth.muted;
-    synth.setMuted(nextMuted);
-    iconSoundOn.classList.toggle('hidden', nextMuted);
-    iconSoundOff.classList.toggle('hidden', !nextMuted);
-  });
+  if (btnMute) {
+    btnMute.addEventListener('click', function () {
+      const nextMuted = !synth.muted;
+      synth.setMuted(nextMuted);
+      if (iconSoundOn) iconSoundOn.classList.toggle('hidden', nextMuted);
+      if (iconSoundOff) iconSoundOff.classList.toggle('hidden', !nextMuted);
+    });
+  }
 
   function update(dt) {
     for (let i = 0; i < LANE_COUNT; i++) laneFlash[i] = Math.max(0, laneFlash[i] - dt * 4.2);
@@ -579,6 +706,7 @@
   }
 
   function render() {
+    if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
     const energyBoost = (combo >= 10 || lap >= 2) ? 1.28 : 1;
 
@@ -806,6 +934,8 @@
         currentSong = SONGS[selectedSongIndex] || SONGS[0];
         renderSongList();
       }
+    }).catch(function () {
+      renderSongList();
     });
   }
 })();
