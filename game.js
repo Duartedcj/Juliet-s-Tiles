@@ -121,23 +121,24 @@
     songListEl.innerHTML = '';
     SONGS.forEach(function (song, idx) {
       const best = getBestData(song.id);
+      const isSelected = idx === selectedSongIndex;
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'song-card w-full text-left rounded-2xl p-3.5 flex items-center justify-between gap-3 cursor-pointer' + (idx === selectedSongIndex ? ' selected' : '');
+      card.className = 'song-card w-full text-left rounded-2xl p-3.5 flex items-center justify-between gap-3 cursor-pointer' + (isSelected ? ' selected' : '');
       card.innerHTML =
         '<div class="flex items-center gap-3 min-w-0">' +
-          '<div class="w-11 h-11 rounded-xl bg-gradient-to-br from-pink-400/40 to-fuchsia-600/45 border border-white/40 flex items-center justify-center text-xl shrink-0">♫</div>' +
+          '<div class="w-11 h-11 rounded-2xl bg-white/20 border border-white/40 flex items-center justify-center text-lg shrink-0">♫</div>' +
           '<div class="min-w-0">' +
             '<div class="flex items-center gap-2">' +
-              '<span class="font-extrabold text-white text-sm sm:text-base truncate">' + song.title + '</span>' +
-              '<span class="px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ' + (song.diffColor || 'text-pink-100 bg-pink-500/25 border-pink-300/40') + '">' + song.difficulty + '</span>' +
+              '<span class="font-extrabold text-white text-base truncate">' + song.title + '</span>' +
+              '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white shrink-0">' + song.difficulty + '</span>' +
             '</div>' +
-            '<div class="text-xs text-pink-100/85 truncate">' + song.composer + ' · ' + song.bpm + ' BPM</div>' +
+            '<div class="text-xs text-white/85 truncate">' + song.composer + ' · ' + song.bpm + ' BPM</div>' +
           '</div>' +
         '</div>' +
-        '<div class="flex flex-col items-end shrink-0">' +
-          '<div class="flex items-center gap-0.5 text-sm">' + renderAwardsHTML(best.awards, 'text-sm') + '</div>' +
-          '<div class="text-[11px] font-bold text-pink-100 mt-0.5">' + (best.score > 0 ? best.score : '—') + '</div>' +
+        '<div class="text-right shrink-0">' +
+          '<div class="text-xs tracking-wider ' + (isSelected ? 'text-amber-300' : 'text-white/60') + '">' + renderAwardsHTML(best.awards, 'text-xs') + '</div>' +
+          '<div class="text-sm font-black text-white">' + (best.score > 0 ? best.score : '—') + '</div>' +
         '</div>';
 
       card.addEventListener('click', function () {
