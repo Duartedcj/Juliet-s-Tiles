@@ -119,12 +119,14 @@ canvas#gameCanvas {
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  overscroll-behavior: contain;
 }
 
 .menu-shell-card {
   width: 100%;
   flex: 1 1 auto;
   min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -137,6 +139,25 @@ canvas#gameCanvas {
     0 20px 45px rgba(59, 7, 100, 0.45),
     0 0 26px rgba(255, 255, 255, 0.25),
     inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
+}
+
+#songList {
+  max-height: clamp(190px, 36dvh, 330px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+#songList::-webkit-scrollbar {
+  width: 6px;
+}
+
+#songList::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.55);
+  border-radius: 9999px;
 }
 
 @keyframes popIn {
