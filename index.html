@@ -8,104 +8,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;600;700;800;900&family=Titan+One&display=swap" rel="stylesheet" />
-  <style>
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
-      background: #2e074f; color: #ffffff;
-    }
-    .bg-dynamic {
-      position: fixed; inset: 0; z-index: 0;
-      background: linear-gradient(155deg, #3b0764 0%, #701a75 34%, #c026d3 68%, #f472b6 100%);
-      transition: filter 0.5s ease;
-    }
-    .bg-orb {
-      position: absolute; border-radius: 9999px; filter: blur(75px); opacity: 0.52; pointer-events: none;
-      animation: floatOrb 10s ease-in-out infinite alternate;
-    }
-    @keyframes floatOrb {
-      0% { transform: translate3d(0, 0, 0) scale(1); }
-      100% { transform: translate3d(20px, -28px, 0) scale(1.12); }
-    }
-    .sparkle-dot {
-      position: absolute; background: #ffffff; border-radius: 9999px;
-      box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.95), 0 0 20px rgba(244, 114, 182, 0.9);
-      pointer-events: none; animation: twinkle 3.2s ease-in-out infinite;
-    }
-    @keyframes twinkle {
-      0%, 100% { opacity: 0.25; transform: scale(0.7); }
-      50% { opacity: 1; transform: scale(1.35); }
-    }
-    .game-shell {
-      position: relative; z-index: 10; width: 100%; max-width: 520px; height: 100dvh; margin: 0 auto;
-      display: flex; flex-direction: column;
-      box-shadow: 0 0 75px rgba(217, 70, 239, 0.65), 0 0 130px rgba(88, 28, 135, 0.75);
-      background: linear-gradient(180deg, rgba(253, 224, 255, 0.88) 0%, rgba(248, 206, 255, 0.9) 55%, rgba(255, 232, 252, 0.94) 100%);
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    }
-    canvas#gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; background: transparent; }
-    .menu-floating-frame {
-      background: linear-gradient(165deg, rgba(112, 26, 117, 0.68) 0%, rgba(162, 28, 175, 0.62) 55%, rgba(219, 39, 119, 0.58) 100%);
-      border: 2px solid rgba(255, 255, 255, 0.7); border-radius: 28px; padding: 14px;
-      box-shadow: 0 18px 42px rgba(59, 7, 100, 0.55), 0 0 28px rgba(244, 114, 182, 0.35), inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-    }
-    .btn-primary {
-      background: linear-gradient(135deg, #ec4899 0%, #d946ef 48%, #9333ea 100%);
-      box-shadow: 0 10px 28px rgba(219, 39, 119, 0.55), inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
-      border: 2px solid rgba(255, 255, 255, 0.75);
-      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
-    }
-    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
-    .btn-primary:active { transform: scale(0.97); }
-    .song-card {
-      background: linear-gradient(135deg, rgba(255, 255, 255, 0.24), rgba(244, 114, 182, 0.18));
-      border: 1.5px solid rgba(255, 255, 255, 0.42); backdrop-filter: blur(14px);
-      box-shadow: 0 6px 20px rgba(88, 28, 135, 0.28); transition: all 0.18s ease;
-    }
-    .song-card.selected {
-      background: linear-gradient(135deg, rgba(255, 255, 255, 0.46), rgba(236, 72, 153, 0.52));
-      border-color: #ffffff; box-shadow: 0 0 26px rgba(244, 114, 182, 0.78);
-    }
-    .overlay-panel {
-      background: linear-gradient(160deg, rgba(88, 28, 135, 0.78) 0%, rgba(162, 28, 175, 0.72) 55%, rgba(219, 39, 119, 0.7) 100%);
-      backdrop-filter: blur(12px);
-    }
-    .font-cartoon { font-family: 'Titan One', 'Fredoka', cursive, sans-serif; }
-    .font-playful { font-family: 'Fredoka', 'Inter', system-ui, sans-serif; }
-    .graffiti-title-wrap {
-      position: relative; display: inline-flex; flex-direction: column; align-items: center; line-height: 0.92;
-      transform: rotate(-2.5deg); animation: titleFloat 3.4s ease-in-out infinite; margin: 0.25rem 0 0.5rem;
-    }
-    @keyframes titleFloat {
-      0%, 100% { transform: rotate(-2.5deg) translateY(0px) scale(1); }
-      50% { transform: rotate(-1deg) translateY(-6px) scale(1.03); }
-    }
-    .graffiti-word {
-      position: relative; font-family: 'Titan One', 'Fredoka', cursive, sans-serif; font-weight: 400;
-      color: #ffffff; -webkit-text-stroke: 6px #4a044e; paint-order: stroke fill;
-      filter: drop-shadow(0 6px 0 #3b0764) drop-shadow(0 12px 22px rgba(236, 72, 153, 0.72));
-    }
-    .graffiti-word::after {
-      content: attr(data-text); position: absolute; inset: 0;
-      background: linear-gradient(180deg, #ffffff 0%, #fce7f3 34%, #f472b6 64%, #d946ef 100%);
-      -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 0 transparent;
-    }
-    .graffiti-word-tiles { margin-top: -4px; transform: rotate(2deg); }
-    .hud-cartoon-title {
-      font-family: 'Titan One', 'Fredoka', cursive, sans-serif; color: #c026d3;
-      -webkit-text-stroke: 2.5px #ffffff; paint-order: stroke fill;
-    }
-  </style>
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div id="bgDynamic" class="bg-dynamic">
     <div class="bg-orb w-80 h-80 bg-pink-400 top-[-60px] left-[-60px]"></div>
     <div class="bg-orb w-96 h-96 bg-fuchsia-700 bottom-[-90px] right-[-80px]" style="animation-delay: -4s;"></div>
-    <div class="sparkle-dot w-2 h-2 top-[12%] left-[15%]"></div>
+    <div class="bg-orb w-72 h-72 bg-white top-[38%] left-[24%]" style="animation-delay: -7s; opacity: 0.34;"></div>
+    <div class="sparkle-dot w-2 h-2 top-[12%] left-[15%]" style="animation-delay: 0s;"></div>
+    <div class="sparkle-dot w-1.5 h-1.5 top-[22%] right-[18%]" style="animation-delay: 0.8s;"></div>
     <div class="sparkle-dot w-2.5 h-2.5 top-[58%] left-[8%]" style="animation-delay: 1.5s;"></div>
     <div class="sparkle-dot w-2 h-2 bottom-[18%] right-[12%]" style="animation-delay: 2.1s;"></div>
+    <div class="sparkle-dot w-1.5 h-1.5 bottom-[32%] left-[82%]" style="animation-delay: 0.4s;"></div>
   </div>
 
   <div class="game-shell">
@@ -113,253 +27,135 @@
 
     <div id="hud" class="pointer-events-none absolute top-0 left-0 right-0 z-20 px-4 pt-3 flex flex-col gap-2 hidden">
       <div class="flex items-center justify-between gap-2">
-        <button id="btnPause" type="button" class="pointer-events-auto w-10 h-10 rounded-full bg-fuchsia-700/85 border border-white/85 flex items-center justify-center text-white cursor-pointer">II</button>
+        <button id="btnPause" type="button" class="pointer-events-auto w-10 h-10 rounded-full bg-fuchsia-700/85 hover:bg-pink-600/95 border border-white/85 shadow-[0_4px_14px_rgba(192,38,211,0.45)] flex items-center justify-center text-white active:scale-95 transition cursor-pointer" title="Pausa">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+            <rect x="6" y="5" width="4" height="14" rx="1.5"></rect>
+            <rect x="14" y="5" width="4" height="14" rx="1.5"></rect>
+          </svg>
+        </button>
+
         <div class="flex flex-col items-center flex-1">
-          <div id="scoreText" class="text-4xl font-black text-fuchsia-950 leading-none">0</div>
-          <div id="comboBadge" class="mt-1 px-2.5 py-0.5 rounded-full bg-pink-600/95 border border-white/80 text-[11px] font-extrabold text-white opacity-0">x1 · COMBO 0</div>
+          <div id="scoreText" class="text-4xl font-black tracking-tight text-fuchsia-950 drop-shadow-[0_2px_10px_rgba(236,72,153,0.65)] leading-none">0</div>
+          <div id="comboBadge" class="mt-1 px-2.5 py-0.5 rounded-full bg-pink-600/95 border border-white/80 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-[0_0_14px_rgba(236,72,153,0.65)] opacity-0 transition-opacity duration-150">x1 · COMBO 0</div>
         </div>
-        <button id="btnMute" type="button" class="pointer-events-auto w-10 h-10 rounded-full bg-fuchsia-700/85 border border-white/85 flex items-center justify-center text-white cursor-pointer">♪</button>
+
+        <button id="btnMute" type="button" class="pointer-events-auto w-10 h-10 rounded-full bg-fuchsia-700/85 hover:bg-pink-600/95 border border-white/85 shadow-[0_4px_14px_rgba(192,38,211,0.45)] flex items-center justify-center text-white active:scale-95 transition cursor-pointer" title="Sonido">
+          <svg id="iconSoundOn" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"></path>
+          </svg>
+          <svg id="iconSoundOff" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"></path>
+          </svg>
+        </button>
       </div>
+
       <div class="relative w-full px-1">
-        <div class="h-2.5 w-full rounded-full bg-pink-200/85 border border-white overflow-hidden">
-          <div id="progressFill" class="h-full w-0 rounded-full bg-gradient-to-r from-purple-700 via-fuchsia-500 to-pink-400"></div>
+        <div class="h-2.5 w-full rounded-full bg-pink-200/85 border border-white shadow-inner overflow-hidden">
+          <div id="progressFill" class="h-full w-0 rounded-full bg-gradient-to-r from-purple-700 via-fuchsia-500 to-pink-400 transition-[width] duration-150"></div>
         </div>
-        <div class="flex justify-between items-center mt-1 text-xs font-bold text-fuchsia-950">
-          <span id="songHudLabel">Oda a la Alegría</span>
-          <div id="hudAwards">★★★</div>
+        <div class="flex justify-between items-center mt-1 px-0.5 text-sm">
+          <div class="flex items-center gap-1.5 min-w-0 max-w-[60%]">
+            <span class="hud-cartoon-title text-[12px] tracking-tight shrink-0">Juliet’s Tiles</span>
+            <span class="text-pink-400 text-[10px]">•</span>
+            <span id="songHudLabel" class="text-[11px] font-bold text-fuchsia-950 truncate">Oda a la Alegría</span>
+          </div>
+          <div class="flex items-center gap-1" id="hudAwards">
+            <span class="text-pink-300">★</span>
+            <span class="text-pink-300">★</span>
+            <span class="text-pink-300">★</span>
+          </div>
         </div>
       </div>
     </div>
 
-    <div id="startScreen" class="overlay-panel absolute inset-0 z-30 flex flex-col justify-between p-5 overflow-y-auto">
-      <div class="pt-3 text-center">
-        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-white/25 border border-white/65 text-[11px] font-playful font-bold uppercase text-white mb-3">♪ Piano Mágico</div>
-        <h1 class="w-full flex justify-center">
+    <div id="startScreen" class="overlay-panel absolute inset-0 z-30 flex flex-col justify-between px-5 py-6 overflow-y-auto">
+      <div class="pt-2 text-center">
+        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-white/25 border border-white/65 text-[11px] font-playful font-bold tracking-widest uppercase text-white mb-3 shadow-[0_0_18px_rgba(244,114,182,0.55)]">
+          <span>♪ Piano Mágico</span>
+        </div>
+        <h1 class="w-full flex justify-center" aria-label="Juliet’s Tiles">
           <span class="graffiti-title-wrap">
+            <span class="title-sparkle text-2xl -top-3 -left-6" style="animation-delay: 0s;">✦</span>
+            <span class="title-sparkle text-lg top-1 -right-7" style="animation-delay: 0.7s;">★</span>
+            <span class="title-sparkle text-xl bottom-0 -left-5" style="animation-delay: 1.3s;">★</span>
+            <span class="title-sparkle text-2xl -bottom-2 -right-6" style="animation-delay: 1.8s;">✦</span>
             <span class="graffiti-word text-5xl sm:text-6xl" data-text="Juliet’s">Juliet’s</span>
             <span class="graffiti-word graffiti-word-tiles text-5xl sm:text-6xl" data-text="Tiles">Tiles</span>
           </span>
         </h1>
-        <p class="mt-2 font-playful text-xs sm:text-sm text-white/95">Toca las teclas al ritmo · <b>D · F · J · K</b></p>
+        <p class="mt-2 font-playful text-xs sm:text-sm text-white/95">
+          Toca las teclas al ritmo · Pantalla táctil o teclado <span class="font-bold text-white">D · F · J · K</span>
+        </p>
       </div>
 
-      <div class="menu-floating-frame my-3 flex flex-col gap-3">
-        <div class="font-playful text-xs font-bold uppercase tracking-wider text-pink-100 px-1 flex justify-between">
+      <div class="my-4 flex flex-col gap-3">
+        <div class="font-playful text-xs font-bold uppercase tracking-wider text-pink-100 px-1 flex items-center justify-between">
           <span>Elige una canción</span>
-          <span>3 Clásicos</span>
+          <span class="text-[10px] text-white/80">3 Clásicos</span>
         </div>
-        <div id="songList" class="flex flex-col gap-2.5"></div>
-        <button id="btnPlay" type="button" class="btn-primary font-playful w-full py-4 rounded-full text-white font-bold text-xl uppercase cursor-pointer mt-1">JUGAR</button>
+        <div id="songList" class="flex flex-col gap-3"></div>
       </div>
-      <div class="pb-1 text-center font-playful text-[11px] text-pink-100/90">¡Las teclas comenzarán a bajar al instante!</div>
+
+      <div class="flex flex-col gap-2">
+        <button id="btnPlay" type="button" class="btn-primary font-playful w-full py-4 rounded-full text-white font-bold text-xl tracking-wide uppercase cursor-pointer">
+          JUGAR
+        </button>
+        <div class="text-center font-playful text-[11px] text-pink-100/90">
+          ¡Las teclas comenzarán a bajar al instante!
+        </div>
+      </div>
     </div>
 
     <div id="pauseScreen" class="overlay-panel absolute inset-0 z-40 hidden flex-col items-center justify-center p-6 text-center">
-      <div class="w-full max-w-xs rounded-3xl bg-fuchsia-950/85 border-2 border-white/60 p-6">
-        <h2 class="text-3xl font-black text-white mb-4">Pausa</h2>
+      <div class="w-full max-w-xs rounded-3xl bg-fuchsia-950/80 border-2 border-white/60 p-6 shadow-[0_20px_50px_rgba(112,26,117,0.7)]">
+        <div class="font-cartoon text-sm tracking-wide text-pink-200 mb-1">Juliet’s Tiles</div>
+        <h2 class="text-3xl font-black text-white mb-1">Pausa</h2>
+        <p id="pauseSongName" class="text-sm text-pink-100 mb-6">Oda a la Alegría</p>
         <div class="flex flex-col gap-3">
-          <button id="btnResume" type="button" class="btn-primary w-full py-3.5 rounded-full font-bold text-white cursor-pointer">Continuar</button>
-          <button id="btnMenuFromPause" type="button" class="w-full py-3 rounded-full bg-white/20 border border-white/40 font-semibold text-white cursor-pointer">Menú</button>
+          <button id="btnResume" type="button" class="btn-primary w-full py-3.5 rounded-full font-bold text-white text-base cursor-pointer">Continuar</button>
+          <button id="btnRestartFromPause" type="button" class="w-full py-3 rounded-full bg-white/20 hover:bg-white/30 border border-white/45 font-semibold text-white text-sm transition cursor-pointer">Reintentar</button>
+          <button id="btnMenuFromPause" type="button" class="w-full py-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 font-semibold text-white/90 text-sm transition cursor-pointer">Menú</button>
         </div>
       </div>
     </div>
 
     <div id="gameOverScreen" class="overlay-panel absolute inset-0 z-40 hidden flex-col items-center justify-center p-6 text-center">
-      <div class="w-full max-w-sm rounded-3xl bg-fuchsia-950/85 border-2 border-white/60 p-6">
-        <div id="gameOverReason" class="inline-block px-3 py-1 rounded-full bg-pink-500/40 text-xs font-bold mb-2">¡Fin de partida!</div>
+      <div class="w-full max-w-sm rounded-3xl bg-fuchsia-950/85 border-2 border-white/60 p-6 shadow-[0_20px_55px_rgba(112,26,117,0.75)]">
+        <div class="font-cartoon text-sm tracking-wide text-pink-200 mb-2">Juliet’s Tiles</div>
+        <div id="gameOverReason" class="inline-block px-3.5 py-1 rounded-full bg-pink-500/40 border border-white/50 text-white text-xs font-bold uppercase tracking-wider mb-3">¡Fin de partida!</div>
         <h2 id="gameOverSongTitle" class="text-2xl font-extrabold text-white">Oda a la Alegría</h2>
-        <div id="finalScore" class="text-5xl font-black text-white my-3">0</div>
+        <div id="finalAwards" class="flex items-center justify-center gap-2 my-3 text-4xl"></div>
+        <div class="my-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-pink-100/80">Puntuación</div>
+          <div id="finalScore" class="text-5xl font-black text-white drop-shadow-[0_2px_14px_rgba(236,72,153,0.85)]">0</div>
+          <div id="newRecordBadge" class="hidden mt-1 inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-white/25 border border-white/60 text-white text-[11px] font-bold">¡Nuevo récord!</div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 my-4 text-center">
+          <div class="rounded-2xl bg-white/15 border border-white/25 p-2.5">
+            <div class="text-[10px] font-bold uppercase text-pink-100/80">Mejor</div>
+            <div id="statBest" class="text-base font-extrabold text-white">0</div>
+          </div>
+          <div class="rounded-2xl bg-white/15 border border-white/25 p-2.5">
+            <div class="text-[10px] font-bold uppercase text-pink-100/80">Racha máx</div>
+            <div id="statMaxCombo" class="text-base font-extrabold text-pink-200">0</div>
+          </div>
+          <div class="rounded-2xl bg-white/15 border border-white/25 p-2.5">
+            <div class="text-[10px] font-bold uppercase text-pink-100/80">Precisión</div>
+            <div id="statAccuracy" class="text-base font-extrabold text-pink-200">100%</div>
+          </div>
+        </div>
         <div class="flex flex-col gap-2.5 mt-4">
-          <button id="btnRetry" type="button" class="btn-primary w-full py-3.5 rounded-full font-extrabold text-white uppercase cursor-pointer">Reintentar</button>
-          <button id="btnChooseSong" type="button" class="w-full py-3 rounded-full bg-white/20 border border-white/40 font-semibold text-white cursor-pointer">Menú</button>
+          <button id="btnRetry" type="button" class="btn-primary w-full py-3.5 rounded-full font-extrabold text-white text-base uppercase tracking-wide cursor-pointer">Reintentar</button>
+          <button id="btnChooseSong" type="button" class="w-full py-3 rounded-full bg-white/20 hover:bg-white/30 border border-white/45 font-semibold text-white text-sm transition cursor-pointer">Menú</button>
         </div>
       </div>
     </div>
   </div>
 
-  <script>
-    (function () {
-      'use strict';
-      const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-      const NOTE_FREQS = {};
-      for (let o = 1; o <= 7; o++) for (let i = 0; i < 12; i++) NOTE_FREQS[NOTE_NAMES[i] + o] = 440 * Math.pow(2, ((o + 1) * 12 + i - 69) / 12);
-
-      const synth = {
-        ctx: null, muted: false,
-        ensure() {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          if (!this.ctx) this.ctx = new AC();
-          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-        },
-        play(note, dur = 0.4) {
-          if (this.muted) return;
-          this.ensure();
-          if (!this.ctx) return;
-          const now = this.ctx.currentTime + 0.004;
-          const osc = this.ctx.createOscillator();
-          const g = this.ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(NOTE_FREQS[note] || 440, now);
-          g.gain.setValueAtTime(0.001, now);
-          g.gain.linearRampToValueAtTime(0.28, now + 0.012);
-          g.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.3, dur + 0.25));
-          osc.connect(g); g.connect(this.ctx.destination);
-          osc.start(now); osc.stop(now + dur + 0.3);
-        },
-        miss() {
-          if (this.muted) return;
-          this.ensure();
-          if (!this.ctx) return;
-          const now = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const g = this.ctx.createGain();
-          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(140, now); osc.frequency.exponentialRampToValueAtTime(70, now + 0.22);
-          g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-          osc.connect(g); g.connect(this.ctx.destination);
-          osc.start(now); osc.stop(now + 0.25);
-        }
-      };
-
-      const SONGS = [
-        { id: 'ode', title: 'Oda a la Alegría', composer: 'Beethoven', difficulty: 'Fácil', bpm: 112, baseSpeed: 340, notes: [['E4',1,1],['E4',1,1],['F4',1,2],['G4',1,3],['G4',1,3],['F4',1,2],['E4',1,1],['D4',1,0],['C4',1,0],['D4',1,1],['E4',1.5,2,true],['D4',2,1,true]] },
-        { id: 'elise', title: 'Para Elisa', composer: 'Beethoven', difficulty: 'Media', bpm: 126, baseSpeed: 390, notes: [['E5',0.6,3],['D#5',0.6,2],['E5',0.6,3],['B4',0.6,1],['D5',0.6,2],['C5',0.6,1],['A4',1.5,0,true],['E4',0.6,1],['G#4',0.6,2],['B4',1.5,3,true]] },
-        { id: 'canon', title: 'Canon en Re', composer: 'Pachelbel', difficulty: 'Difícil', bpm: 136, baseSpeed: 440, notes: [['F#5',1,3],['E5',1,2],['D5',1,1],['C#5',1,0],['B4',1,1],['A4',1,0],['B4',1,2],['C#5',1,3],['D5',1.5,1,true]] }
-      ];
-
-      const canvas = document.getElementById('gameCanvas');
-      const ctx = canvas.getContext('2d');
-      const songListEl = document.getElementById('songList');
-      let selected = 0, state = 'menu', tiles = [], score = 0, combo = 0, songTime = 0, endTime = 0, last = performance.now();
-      let width = 400, height = 700, laneW = 100, hitY = 560;
-
-      function resize() {
-        const r = canvas.parentElement.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        width = Math.max(280, r.width); height = Math.max(400, r.height);
-        canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        laneW = width / 4; hitY = height * 0.8;
-      }
-
-      function renderSongs() {
-        songListEl.innerHTML = '';
-        SONGS.forEach((s, idx) => {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'song-card w-full text-left rounded-2xl p-3 flex items-center justify-between cursor-pointer' + (idx === selected ? ' selected' : '');
-          b.innerHTML = `<div><div class="font-extrabold text-white text-sm">${s.title}</div><div class="text-xs text-pink-100/85">${s.composer} · ${s.bpm} BPM</div></div><span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold">${s.difficulty}</span>`;
-          b.onclick = () => { selected = idx; renderSongs(); synth.play(s.notes[0][0], 0.25); };
-          songListEl.appendChild(b);
-        });
-      }
-
-      function appendLap(start, scale) {
-        const song = SONGS[selected];
-        const spb = 60 / song.bpm;
-        let t = start;
-        song.notes.forEach(([note, beats, lane, isHold]) => {
-          const dur = beats * spb;
-          tiles.push({ lane, note, hitTime: t, dur, isHold: Boolean(isHold), h: isHold ? Math.max(140, dur * song.baseSpeed * scale * 0.9) : 124, speed: song.baseSpeed * scale, status: 'pending', prog: 0 });
-          t += dur;
-        });
-        endTime = t;
-      }
-
-      function startGame() {
-        synth.ensure(); resize();
-        tiles = []; score = 0; combo = 0; songTime = 0; last = performance.now();
-        appendLap(0.9, 1);
-        state = 'playing';
-        document.getElementById('startScreen').classList.add('hidden');
-        document.getElementById('gameOverScreen').classList.add('hidden');
-        document.getElementById('hud').classList.remove('hidden');
-        document.getElementById('songHudLabel').textContent = SONGS[selected].title;
-      }
-
-      function gameOver(reason) {
-        state = 'over'; synth.miss();
-        document.getElementById('gameOverReason').textContent = reason;
-        document.getElementById('finalScore').textContent = String(score);
-        document.getElementById('gameOverScreen').classList.remove('hidden');
-        document.getElementById('gameOverScreen').classList.add('flex');
-      }
-
-      function hitLane(lane) {
-        if (state !== 'playing') return;
-        const cand = tiles.find(t => t.status === 'pending' && t.lane === lane && (hitY + (songTime - t.hitTime) * t.speed) > -30);
-        if (!cand) return gameOver('Carril vacío');
-        synth.play(cand.note, cand.dur);
-        score += 3; combo++;
-        cand.status = cand.isHold ? 'holding' : 'hit';
-      }
-
-      canvas.addEventListener('pointerdown', e => {
-        const r = canvas.getBoundingClientRect();
-        hitLane(Math.max(0, Math.min(3, Math.floor((e.clientX - r.left) / laneW))));
-      });
-      window.addEventListener('keydown', e => {
-        const map = { d: 0, f: 1, j: 2, k: 3 };
-        if (e.key.toLowerCase() in map) hitLane(map[e.key.toLowerCase()]);
-      });
-
-      document.getElementById('btnPlay').onclick = startGame;
-      document.getElementById('btnRetry').onclick = startGame;
-      document.getElementById('btnChooseSong').onclick = () => { state = 'menu'; document.getElementById('hud').classList.add('hidden'); document.getElementById('gameOverScreen').classList.add('hidden'); document.getElementById('startScreen').classList.remove('hidden'); };
-      document.getElementById('btnPause').onclick = () => { state = state === 'playing' ? 'paused' : 'playing'; document.getElementById('pauseScreen').classList.toggle('hidden', state !== 'paused'); document.getElementById('pauseScreen').classList.toggle('flex', state === 'paused'); };
-      document.getElementById('btnResume').onclick = () => { state = 'playing'; last = performance.now(); document.getElementById('pauseScreen').classList.add('hidden'); };
-      document.getElementById('btnMenuFromPause').onclick = () => { state = 'menu'; document.getElementById('pauseScreen').classList.add('hidden'); document.getElementById('hud').classList.add('hidden'); document.getElementById('startScreen').classList.remove('hidden'); };
-      document.getElementById('btnMute').onclick = () => { synth.muted = !synth.muted; };
-
-      const PAL = [
-        ['#6d28d9', '#ec4899', '#3b0764'],
-        ['#581c87', '#f43f5e', '#4a044e'],
-        ['#701a75', '#ff2a85', '#500724'],
-        ['#4c1d95', '#e879f9', '#2e1065']
-      ];
-
-      function loop(now) {
-        const dt = Math.min(0.05, (now - last) / 1000); last = now;
-        if (state === 'playing') {
-          songTime += dt;
-          if (songTime > endTime - 2.2) appendLap(endTime, 1.15);
-          for (const t of tiles) {
-            if (t.status === 'holding') { t.prog = Math.min(1, t.prog + dt / Math.max(0.2, t.dur)); score += 1; if (t.prog >= 1) t.status = 'hit'; }
-            const bot = hitY + (songTime - t.hitTime) * t.speed;
-            if (t.status === 'pending' && bot - t.h > height + 6) return gameOver('Nota perdida');
-          }
-          document.getElementById('scoreText').textContent = String(score);
-          const badge = document.getElementById('comboBadge');
-          badge.textContent = `x${combo >= 20 ? 3 : combo >= 10 ? 2 : 1} · COMBO ${combo}`;
-          badge.style.opacity = combo >= 2 ? '1' : '0';
-          document.getElementById('progressFill').style.width = `${Math.min(100, Math.round((songTime / Math.max(1, endTime)) * 100))}%`;
-        }
-
-        ctx.clearRect(0, 0, width, height);
-        for (let i = 1; i < 4; i++) { ctx.strokeStyle = 'rgba(192,38,211,0.3)'; ctx.beginPath(); ctx.moveTo(i * laneW, 0); ctx.lineTo(i * laneW, height); ctx.stroke(); }
-        ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, hitY); ctx.lineTo(width, hitY); ctx.stroke();
-
-        for (const t of tiles) {
-          if (t.status === 'hit' && !t.isHold) continue;
-          const bot = hitY + (songTime - t.hitTime) * t.speed, top = bot - t.h;
-          if (bot < -20 || top > height + 20) continue;
-          const x = t.lane * laneW + 5, w = laneW - 10, [c1, c2, rim] = PAL[t.lane % 4];
-          const g = ctx.createLinearGradient(x, top, x, bot); g.addColorStop(0, c1); g.addColorStop(1, c2);
-          ctx.fillStyle = g; ctx.strokeStyle = rim; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.roundRect(x, top, w, t.h, 16); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.roundRect(x + 9, top + 8, w - 18, 18, 9); ctx.fill();
-          if (t.isHold) {
-            const cx = x + w / 2;
-            ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx, top + 34); ctx.lineTo(cx, bot - 18); ctx.stroke();
-            if (t.prog > 0) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(cx, bot - 18); ctx.lineTo(cx, bot - 18 - (t.h - 52) * t.prog); ctx.stroke(); }
-          }
-        }
-        requestAnimationFrame(loop);
-      }
-
-      window.addEventListener('resize', resize);
-      resize(); renderSongs(); requestAnimationFrame(loop);
-    })();
-  </script>
+  <script src="./audio.js"></script>
+  <script src="./songs.js"></script>
+  <script src="./game.js"></script>
 </body>
 </html>
