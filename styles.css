@@ -243,3 +243,32 @@ canvas#gameCanvas {
   paint-order: stroke fill;
   filter: drop-shadow(0 1px 3px rgba(112, 26, 117, 0.35));
 }
+
+@keyframes rainbowPulse {
+  0% { filter: hue-rotate(0deg) drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)); transform: scale(1); }
+  50% { filter: hue-rotate(180deg) drop-shadow(0 0 18px rgba(244, 114, 182, 1)); transform: scale(1.14); }
+  100% { filter: hue-rotate(360deg) drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)); transform: scale(1); }
+}
+
+.mastery-star {
+  background: linear-gradient(90deg, #ff4d4d, #ffbe0b, #00f5d4, #3a86ff, #c77dff, #ff4d4d);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rainbowPulse 2.4s linear infinite;
+}
+
+@keyframes milestoneFlash {
+  0% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
+.milestone-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  background: radial-gradient(circle, rgba(255,255,255,0.65) 0%, rgba(244,114,182,0) 70%);
+  animation: milestoneFlash 0.55s ease-out forwards;
+}
+
