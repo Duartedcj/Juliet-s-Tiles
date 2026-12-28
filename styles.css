@@ -272,3 +272,153 @@ canvas#gameCanvas {
   animation: milestoneFlash 0.55s ease-out forwards;
 }
 
+/* Transición suave y persistente del fondo */
+#bgDynamic {
+  transition: filter 1.6s ease, transform 1.6s ease;
+  will-change: filter, transform;
+}
+
+#bgDynamic.tier-0 {
+  filter: hue-rotate(0deg) saturate(1.05) brightness(1);
+}
+#bgDynamic.tier-1 {
+  filter: hue-rotate(-28deg) saturate(1.38) brightness(1.04);
+}
+#bgDynamic.tier-2 {
+  filter: hue-rotate(48deg) saturate(1.55) brightness(0.92);
+}
+#bgDynamic.tier-3 {
+  filter: hue-rotate(-55deg) saturate(1.65) brightness(0.42) contrast(1.22);
+}
+#bgDynamic.tier-mastery {
+  filter: saturate(1.9) brightness(1.08);
+  animation: bgRainbowShift 5.5s linear infinite;
+}
+
+@keyframes bgRainbowShift {
+  0%   { filter: hue-rotate(0deg) saturate(1.85) brightness(1.06); }
+  50%  { filter: hue-rotate(180deg) saturate(2.05) brightness(1.12); }
+  100% { filter: hue-rotate(360deg) saturate(1.85) brightness(1.06); }
+}
+
+/* Corazones estilo logo / arcade */
+.lives-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.heart-slot {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.heart-slot svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.heart-slot.is-alive svg {
+  filter:
+    drop-shadow(0 3px 0 #4a044e)
+    drop-shadow(0 0 12px rgba(255, 42, 133, 0.85));
+  animation: heartBeat 1.8s ease-in-out infinite;
+}
+
+.heart-slot.is-stone svg {
+  filter:
+    drop-shadow(0 3px 0 #1e1b24)
+    drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
+  animation: heartCrack 0.42s ease-out;
+}
+
+@keyframes heartBeat {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.08); }
+}
+
+@keyframes heartCrack {
+  0%   { transform: scale(1.35) rotate(-10deg); }
+  45%  { transform: scale(0.88) rotate(8deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+/* Banner épico rápido sin bloquear el toque */
+.rank-banner {
+  position: fixed;
+  top: 24%;
+  left: 50%;
+  transform: translate(-50%, -50%) translateX(120vw) skewX(-12deg);
+  z-index: 55;
+  pointer-events: none;
+  padding: 12px 34px;
+  border-radius: 18px;
+  border: 2.5px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(90deg, rgba(88, 28, 135, 0.92), rgba(236, 72, 153, 0.95), rgba(251, 191, 36, 0.92));
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), 0 0 28px rgba(244, 114, 182, 0.85);
+  opacity: 0;
+  white-space: nowrap;
+}
+
+.rank-banner.is-active {
+  animation: rankSlashInOut 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.rank-banner.is-mastery {
+  background: linear-gradient(90deg, #ff3b6b, #ffbe0b, #00f5d4, #3a86ff, #c77dff);
+  background-size: 260% 100%;
+  animation: rankSlashInOut 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards, bannerGradient 1.2s linear infinite;
+}
+
+@keyframes rankSlashInOut {
+  0%   { opacity: 0; transform: translate(-50%, -50%) translateX(115vw) skewX(-14deg) scale(0.85); }
+  18%  { opacity: 1; transform: translate(-50%, -50%) translateX(0) skewX(-10deg) scale(1.06); }
+  72%  { opacity: 1; transform: translate(-50%, -50%) translateX(0) skewX(-8deg) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) translateX(-115vw) skewX(-14deg) scale(0.92); }
+}
+
+@keyframes bannerGradient {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+
+.rank-banner__title {
+  font-family: 'Titan One', 'Fredoka', sans-serif;
+  font-size: clamp(1.35rem, 5vw, 2.2rem);
+  letter-spacing: 0.06em;
+  color: #fff;
+  text-shadow: 0 3px 0 #4a044e, 0 0 18px rgba(255, 255, 255, 0.75);
+}
+
+.rank-banner__sub {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: #fef08a;
+  margin-top: 2px;
+}
+
+/* Estrella arcoíris persistente */
+.mastery-star {
+  background: linear-gradient(90deg, #ff4d4d, #ffbe0b, #00f5d4, #3a86ff, #c77dff, #ff4d4d);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: starRainbow 2.2s linear infinite;
+  filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.9));
+}
+
+@keyframes starRainbow {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 220% 50%; }
+}
