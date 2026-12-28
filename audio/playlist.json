@@ -3,16 +3,11 @@
     "id": "myera_tornado",
     "title": "Tornado",
     "composer": "MYERA",
-    "difficulty": "Fácil",
-    "bpm": 100,
-    "baseSpeed": 265,
+    "difficulty": "MP3",
+    "bpm": 124,
+    "baseSpeed": 330,
     "audioSrc": "./audio/MYERA%20-%20TORNADO.mp3",
-    "muteSynth": true,
-    "notes": [
-      ["C4", 1.25, 0], ["E4", 1.25, 1], ["G4", 1.25, 2], ["A4", 1.5, 3, true],
-      ["G4", 1.25, 2], ["E4", 1.25, 1], ["D4", 1.25, 0], ["E4", 1.5, 1, true],
-      ["C4", 1.25, 0], ["G4", 1.25, 2], ["A4", 1.25, 3], ["G4", 1.5, 2, true],
-      ["E4", 1.25, 1], ["D4", 1.25, 0], ["C4", 1.75, 0, true]
-    ]
+    "coverSrc": "./covers/tornado.png",
+    "muteSynth": true
   }
 ]
