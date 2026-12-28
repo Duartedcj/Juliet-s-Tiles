@@ -61,30 +61,45 @@
     }
   };
 
+  // BGM blindado: pausa y reanuda exactamente en currentTime sin reiniciar
   const bgm = {
     audio: new Audio(),
     currentSrc: '',
+    isPausedByUser: false,
     play(src, startSec) {
       if (!src) return;
+      this.isPausedByUser = false;
       if (this.currentSrc !== src) {
         this.audio.src = src;
         this.currentSrc = src;
       }
       this.audio.muted = Boolean(synth.muted);
-      this.audio.currentTime = Math.max(0, startSec || 0);
-      this.audio.play().catch(function () {});
+      const targetTime = Math.max(0, startSec || 0);
+      const startNow = () => {
+        try {
+          if (Math.abs(this.audio.currentTime - targetTime) > 0.25) {
+            this.audio.currentTime = targetTime;
+          }
+        } catch (e) {}
+        this.audio.play().catch(function () {});
+      };
+      if (this.audio.readyState >= 1) startNow();
+      else this.audio.addEventListener('loadedmetadata', startNow, { once: true });
     },
     pause() {
+      this.isPausedByUser = true;
       this.audio.pause();
     },
     resume() {
-      if (this.currentSrc && !synth.muted) {
-        this.audio.play().catch(function () {});
-      }
+      if (!this.currentSrc) return;
+      this.isPausedByUser = false;
+      this.audio.muted = Boolean(synth.muted);
+      this.audio.play().catch(function () {});
     },
     stop() {
+      this.isPausedByUser = false;
       this.audio.pause();
-      this.audio.currentTime = 0;
+      try { this.audio.currentTime = 0; } catch (e) {}
     },
     syncMute() {
       this.audio.muted = Boolean(synth.muted);
@@ -93,6 +108,8 @@
 
   const DEFAULT_SONGS = [];
   let SONGS = [];
+
+  const STAR_INTERVAL_SEC = 40; // Cada 40s una estrella; 160s = Maestría Épica
 
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas ? canvas.getContext('2d') : null;
@@ -149,6 +166,8 @@
   let particles = [];
   let energyRings = [];
   let floatingTexts = [];
+  let bolts = [];
+  let boltTimer = 0;
   let laneFlash = [0, 0, 0, 0];
   let laneError = null;
 
@@ -166,24 +185,31 @@
   let songTime = 0;
   let scheduledEndTime = 0;
   let awardsReached = 0;
+  let masteryReached = false;
   let nextTileId = 1;
   let lastFrameTime = performance.now();
 
   function getBestData(songId) {
     try {
       const raw = window.localStorage.getItem('magictiles_best_' + songId);
-      return raw ? JSON.parse(raw) : { score: 0, awards: 0 };
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        score: Number(parsed.score) || 0,
+        awards: Number(parsed.awards) || 0,
+        mastery: Boolean(parsed.mastery)
+      };
     } catch (e) {
-      return { score: 0, awards: 0 };
+      return { score: 0, awards: 0, mastery: false };
     }
   }
 
-  function saveBestData(songId, newScore, newAwards) {
+  function saveBestData(songId, newScore, newAwards, isMastery) {
     const prev = getBestData(songId);
     const isRecord = newScore > prev.score;
     const best = {
       score: Math.max(prev.score, newScore),
-      awards: Math.max(prev.awards, newAwards)
+      awards: Math.max(prev.awards, newAwards),
+      mastery: Boolean(prev.mastery || isMastery)
     };
     try {
       window.localStorage.setItem('magictiles_best_' + songId, JSON.stringify(best));
@@ -191,15 +217,39 @@
     return { isRecord: isRecord, best: best };
   }
 
-  function renderAwardsHTML(awardsCount, sizeClass, animate) {
+  function renderAwardsHTML(awardsCount, sizeClass, animate, isMastery) {
     const cls = sizeClass || 'text-2xl';
     const animCls = animate ? ' pop-in' : '';
+    if (isMastery) {
+      return '<span class="' + cls + ' mastery-star inline-block' + animCls + '" title="Maestría Épica">★</span>';
+    }
     const filledStars = Math.max(0, Math.min(3, Number(awardsCount) || 0));
     return [0, 1, 2].map(function (i) {
       return i < filledStars
         ? '<span class="' + cls + ' text-yellow-300 drop-shadow-[0_0_10px_rgba(253,224,71,0.95)]' + animCls + '">★</span>'
         : '<span class="' + cls + ' text-white/35">★</span>';
     }).join('');
+  }
+
+  function triggerMilestoneFlash() {
+    const flash = document.createElement('div');
+    flash.className = 'milestone-flash';
+    document.body.appendChild(flash);
+    setTimeout(function () { flash.remove(); }, 600);
+  }
+
+  function renderSongIconHTML(song) {
+    const src = song.coverSrc || song.iconSrc || '';
+    if (!src) {
+      return '<div class="w-11 h-11 rounded-2xl bg-white/20 border border-white/40 flex items-center justify-center text-lg shrink-0">♫</div>';
+    }
+    const safeSrc = String(src).replace(/"/g, '&quot;');
+    return (
+      '<div class="w-11 h-11 rounded-2xl bg-white/20 border border-white/40 overflow-hidden flex items-center justify-center shrink-0 relative">' +
+        '<img src="' + safeSrc + '" alt="' + String(song.title || '').replace(/"/g, '&quot;') + '" class="w-full h-full object-cover" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\';" />' +
+        '<span class="hidden w-full h-full items-center justify-center text-lg">♫</span>' +
+      '</div>'
+    );
   }
 
   function renderSongList() {
@@ -222,17 +272,17 @@
       card.className = 'song-card w-full text-left rounded-2xl p-3.5 flex items-center justify-between gap-3 cursor-pointer' + (isSelected ? ' selected' : '');
       card.innerHTML =
         '<div class="flex items-center gap-3 min-w-0">' +
-          '<div class="w-11 h-11 rounded-2xl bg-white/20 border border-white/40 flex items-center justify-center text-lg shrink-0">♫</div>' +
+          renderSongIconHTML(song) +
           '<div class="min-w-0">' +
             '<div class="flex items-center gap-2">' +
               '<span class="font-extrabold text-white text-base truncate">' + song.title + '</span>' +
-              '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white shrink-0">' + song.difficulty + '</span>' +
+              '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white shrink-0">' + (best.mastery ? 'MAESTRÍA' : song.difficulty) + '</span>' +
             '</div>' +
             '<div class="text-xs text-white/85 truncate">' + song.composer + ' · ' + song.bpm + ' BPM</div>' +
           '</div>' +
         '</div>' +
         '<div class="text-right shrink-0 flex flex-col items-end gap-0.5">' +
-          '<div class="leading-none tracking-wider">' + renderAwardsHTML(best.awards, 'text-2xl', false) + '</div>' +
+          '<div class="leading-none tracking-wider">' + renderAwardsHTML(best.awards, 'text-2xl', false, best.mastery) + '</div>' +
           '<div class="text-sm font-black text-white leading-tight">' + (best.score > 0 ? best.score : '—') + '</div>' +
         '</div>';
 
@@ -308,6 +358,8 @@
     particles = [];
     energyRings = [];
     floatingTexts = [];
+    bolts = [];
+    boltTimer = 0;
     laneFlash = [0, 0, 0, 0];
     laneError = null;
     activePointers.clear();
@@ -322,6 +374,7 @@
     speedMultiplier = 1;
     liveRamp = 1;
     awardsReached = 0;
+    masteryReached = false;
     songTime = 0;
     nextTileId = 1;
     lastFrameTime = performance.now();
@@ -341,7 +394,7 @@
 
     if (songHudLabel) songHudLabel.textContent = currentSong.title;
     updateHUD();
-    updateBackgroundTint();
+    updateAtmosphere();
   }
 
   function togglePause() {
@@ -366,6 +419,7 @@
   function backToMenu() {
     bgm.stop();
     gameState = 'menu';
+    if (bgDynamic) bgDynamic.style.filter = 'none';
     if (hud) hud.classList.add('hidden');
     if (pauseScreen) { pauseScreen.classList.add('hidden'); pauseScreen.classList.remove('flex'); }
     if (gameOverScreen) { gameOverScreen.classList.add('hidden'); gameOverScreen.classList.remove('flex'); }
@@ -379,15 +433,15 @@
     gameState = 'gameover';
     if (synth.playMiss) synth.playMiss();
 
-    const res = saveBestData(currentSong.id, score, awardsReached);
+    const res = saveBestData(currentSong.id, score, awardsReached, masteryReached);
     const accuracy = (totalHits + totalMisses) > 0
       ? Math.round((totalHits / (totalHits + totalMisses)) * 100)
       : 100;
 
-    if (gameOverReason) gameOverReason.textContent = reasonText;
+    if (gameOverReason) gameOverReason.textContent = masteryReached ? '¡MAESTRÍA ÉPICA!' : reasonText;
     if (gameOverSongTitle) gameOverSongTitle.textContent = currentSong.title;
     if (finalScore) finalScore.textContent = String(score);
-    if (finalAwards) finalAwards.innerHTML = renderAwardsHTML(awardsReached, 'text-4xl', true);
+    if (finalAwards) finalAwards.innerHTML = renderAwardsHTML(awardsReached, 'text-4xl', true, masteryReached);
     if (statBest) statBest.textContent = String(res.best.score);
     if (statMaxCombo) statMaxCombo.textContent = String(maxCombo);
     if (statAccuracy) statAccuracy.textContent = accuracy + '%';
@@ -400,11 +454,39 @@
     if (gameOverScreen) { gameOverScreen.classList.remove('hidden'); gameOverScreen.classList.add('flex'); }
   }
 
-  function updateBackgroundTint() {
+  function updateAtmosphere() {
     if (!bgDynamic) return;
-    if (lap >= 2) bgDynamic.style.filter = 'hue-rotate(28deg) saturate(1.22)';
-    else if (combo >= 15) bgDynamic.style.filter = 'hue-rotate(-14deg) saturate(1.16)';
-    else bgDynamic.style.filter = 'none';
+    if (masteryReached) {
+      bgDynamic.style.filter = 'hue-rotate(110deg) saturate(1.65) brightness(1.08)';
+    } else if (awardsReached >= 3) {
+      bgDynamic.style.filter = 'hue-rotate(255deg) saturate(1.35) brightness(0.62)';
+    } else if (awardsReached === 2) {
+      bgDynamic.style.filter = 'hue-rotate(42deg) saturate(1.3) brightness(0.88)';
+    } else if (awardsReached === 1) {
+      bgDynamic.style.filter = 'hue-rotate(-24deg) saturate(1.2) brightness(0.96)';
+    } else {
+      bgDynamic.style.filter = 'none';
+    }
+  }
+
+  function spawnLightningBolt(epic) {
+    const startX = Math.random() * width;
+    const segments = [];
+    let x = startX;
+    let y = 0;
+    const steps = epic ? 10 : 7;
+    for (let i = 0; i < steps; i++) {
+      y += height / steps;
+      x += (Math.random() - 0.5) * (epic ? 95 : 65);
+      segments.push({ x: Math.max(8, Math.min(width - 8, x)), y: y });
+    }
+    bolts.push({
+      startX: startX,
+      segments: segments,
+      life: epic ? 0.34 : 0.22,
+      maxLife: epic ? 0.34 : 0.22,
+      epic: Boolean(epic)
+    });
   }
 
   function updateHUD() {
@@ -419,21 +501,39 @@
       }
     }
 
-    const lapDuration = Math.max(1, scheduledEndTime - (lap === 1 ? 0.95 : 0));
-    const lapProgress = Math.min(1, Math.max(0, (songTime - (lap === 1 ? 0.95 : 0)) / lapDuration));
-    if (progressFill) progressFill.style.width = Math.round(lapProgress * 100) + '%';
+    const cycleProgress = (songTime % STAR_INTERVAL_SEC) / STAR_INTERVAL_SEC;
+    if (progressFill) progressFill.style.width = Math.round(cycleProgress * 100) + '%';
 
     const prevAwards = awardsReached;
-    if (lap === 1) {
-      if (lapProgress >= 0.95) awardsReached = Math.max(awardsReached, 3);
-      else if (lapProgress >= 0.65) awardsReached = Math.max(awardsReached, 2);
-      else if (lapProgress >= 0.3) awardsReached = Math.max(awardsReached, 1);
-    } else {
+    const prevMastery = masteryReached;
+
+    const earnedStars = Math.floor(songTime / STAR_INTERVAL_SEC);
+    if (earnedStars >= 4) {
       awardsReached = 3;
+      masteryReached = true;
+    } else {
+      awardsReached = Math.max(0, Math.min(3, earnedStars));
     }
 
-    if (hudAwards && (awardsReached !== prevAwards || hudAwards.childElementCount === 0)) {
-      hudAwards.innerHTML = renderAwardsHTML(awardsReached, 'text-base', awardsReached > prevAwards);
+    const leveledUp = (awardsReached > prevAwards) || (!prevMastery && masteryReached);
+    if (leveledUp) {
+      triggerMilestoneFlash();
+      updateAtmosphere();
+      spawnEnergyRing(width / 2, height * 0.45, masteryReached ? '#ffffff' : '#fde047');
+      spawnFloatingText(
+        width / 2,
+        height * 0.38,
+        masteryReached ? '¡MAESTRÍA ÉPICA!' : ('¡' + awardsReached + '★!'),
+        masteryReached ? '#f472b6' : '#fde047'
+      );
+      if (masteryReached || awardsReached === 3) {
+        spawnLightningBolt(masteryReached);
+        if (masteryReached) spawnLightningBolt(true);
+      }
+    }
+
+    if (hudAwards && (awardsReached !== prevAwards || masteryReached !== prevMastery || hudAwards.childElementCount === 0)) {
+      hudAwards.innerHTML = renderAwardsHTML(awardsReached, 'text-base', leveledUp, masteryReached);
     }
   }
 
@@ -443,7 +543,9 @@
 
   function spawnParticles(x, y, color, count) {
     const total = count || 14;
-    const palette = [color, '#ffffff', '#f472b6', '#ec4899', '#d946ef'];
+    const palette = masteryReached
+      ? ['#ff4d4d', '#ffbe0b', '#00f5d4', '#3a86ff', '#c77dff', '#ffffff']
+      : [color, '#ffffff', '#f472b6', '#ec4899', '#d946ef'];
     for (let i = 0; i < total; i++) {
       const angle = Math.random() * Math.PI * 2;
       const spd = 85 + Math.random() * 220;
@@ -499,7 +601,6 @@
     spawnParticles(cx, cy, color, tile.isHold ? 18 : 14);
     spawnFloatingText(cx, cy - 28, label, color);
     updateHUD();
-    updateBackgroundTint();
   }
 
   function handleLanePress(lane, sourceId, isPointer) {
@@ -631,16 +732,29 @@
       if (ft.life <= 0) floatingTexts.splice(i, 1);
     }
 
+    for (let i = bolts.length - 1; i >= 0; i--) {
+      bolts[i].life -= dt;
+      if (bolts[i].life <= 0) bolts.splice(i, 1);
+    }
+
     if (gameState !== 'playing') return;
     songTime += dt;
 
-    liveRamp = Math.min(1.65, 1 + (songTime / 45) * 0.35 + Math.min(0.25, combo * 0.005));
+    const starBonus = awardsReached * 0.16 + (masteryReached ? 0.25 : 0);
+    liveRamp = Math.min(2.2, 1 + starBonus + Math.min(0.25, (songTime / 180) * 0.25));
+
+    if (awardsReached >= 3 || masteryReached) {
+      boltTimer -= dt;
+      if (boltTimer <= 0) {
+        spawnLightningBolt(masteryReached);
+        boltTimer = masteryReached ? (0.9 + Math.random() * 0.9) : (2.2 + Math.random() * 1.8);
+      }
+    }
 
     if (songTime > scheduledEndTime - 2.6) {
       lap++;
-      speedMultiplier = Math.min(2.15, 1 + (lap - 1) * 0.25);
+      speedMultiplier = Math.min(2.25, 1 + (lap - 1) * 0.22);
       appendSongLap(scheduledEndTime, speedMultiplier);
-      updateBackgroundTint();
     }
 
     for (let i = tiles.length - 1; i >= 0; i--) {
@@ -699,7 +813,20 @@
   function render() {
     if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
-    const energyBoost = (combo >= 10 || lap >= 2) ? 1.28 : 1;
+
+    if (masteryReached) {
+      const gEpic = ctx.createLinearGradient(0, 0, width, height);
+      gEpic.addColorStop(0, 'rgba(255, 77, 109, 0.16)');
+      gEpic.addColorStop(0.5, 'rgba(0, 245, 212, 0.12)');
+      gEpic.addColorStop(1, 'rgba(199, 125, 255, 0.18)');
+      ctx.fillStyle = gEpic;
+      ctx.fillRect(0, 0, width, height);
+    } else if (awardsReached >= 3) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    const energyBoost = (combo >= 10 || awardsReached >= 2) ? 1.28 : 1;
 
     for (let i = 0; i < LANE_COUNT; i++) {
       const x = i * laneWidth;
@@ -733,9 +860,28 @@
       }
     }
 
+    // Rayos en 3 estrellas y Maestría Épica
+    for (let i = 0; i < bolts.length; i++) {
+      const b = bolts[i];
+      const alpha = Math.max(0, b.life / b.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = b.epic ? '#ffffff' : '#e879f9';
+      ctx.shadowColor = b.epic ? '#00f5d4' : '#c084fc';
+      ctx.shadowBlur = b.epic ? 26 : 16;
+      ctx.lineWidth = b.epic ? 4 : 2.5;
+      ctx.beginPath();
+      ctx.moveTo(b.startX, 0);
+      for (let s = 0; s < b.segments.length; s++) {
+        ctx.lineTo(b.segments[s].x, b.segments[s].y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
     const hitGrad = ctx.createLinearGradient(0, hitLineY - 12, 0, hitLineY + 12);
     hitGrad.addColorStop(0, 'rgba(236, 72, 153, 0)');
-    hitGrad.addColorStop(0.5, combo >= 10 || lap >= 2 ? 'rgba(236, 72, 153, 0.95)' : 'rgba(217, 70, 239, 0.72)');
+    hitGrad.addColorStop(0.5, awardsReached >= 2 ? 'rgba(236, 72, 153, 0.95)' : 'rgba(217, 70, 239, 0.72)');
     hitGrad.addColorStop(1, 'rgba(236, 72, 153, 0)');
     ctx.fillStyle = hitGrad;
     ctx.fillRect(0, hitLineY - 12, width, 24);
@@ -960,6 +1106,7 @@
         bpm: Number(item.bpm) || 124,
         baseSpeed: Number(item.baseSpeed) || 400,
         audioSrc: item.audioSrc,
+        coverSrc: item.coverSrc || item.iconSrc || '',
         muteSynth: item.muteSynth !== false,
         notes: Array.isArray(item.notes) && item.notes.length
           ? item.notes
