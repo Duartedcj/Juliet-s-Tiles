@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;600;700;800;900&family=Titan+One&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
-  <div id="bgDynamic" class="bg-dynamic">
+  <div id="bgDynamic" class="bg-dynamic tier-0">
     <div class="bg-orb w-80 h-80 bg-pink-400 top-[-60px] left-[-60px]"></div>
     <div class="bg-orb w-96 h-96 bg-fuchsia-700 bottom-[-90px] right-[-80px]" style="animation-delay: -4s;"></div>
     <div class="bg-orb w-72 h-72 bg-white top-[38%] left-[24%]" style="animation-delay: -7s; opacity: 0.34;"></div>
@@ -51,6 +51,8 @@
         </button>
       </div>
 
+      <div id="livesBar" class="lives-bar mt-0.5" aria-label="Vidas restantes"></div>
+
       <div class="relative w-full px-1">
         <div class="h-2.5 w-full rounded-full bg-pink-200/85 border border-white shadow-inner overflow-hidden">
           <div id="progressFill" class="h-full w-0 rounded-full bg-gradient-to-r from-purple-700 via-fuchsia-500 to-pink-400 transition-[width] duration-150"></div>
@@ -59,7 +61,7 @@
           <div class="flex items-center gap-1.5 min-w-0 max-w-[60%]">
             <span class="hud-cartoon-title text-[12px] tracking-tight shrink-0">Juliet’s Tiles</span>
             <span class="text-pink-400 text-[10px]">•</span>
-            <span id="songHudLabel" class="text-[11px] font-bold text-fuchsia-950 truncate">Oda a la Alegría</span>
+            <span id="songHudLabel" class="text-[11px] font-bold text-fuchsia-950 truncate">Cargando...</span>
           </div>
           <div class="flex items-center gap-1" id="hudAwards">
             <span class="text-pink-300">★</span>
@@ -68,6 +70,11 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div id="rankBanner" class="rank-banner" aria-hidden="true">
+      <div id="rankBannerSub" class="rank-banner__sub">ASCENSO DE RITMO</div>
+      <div id="rankBannerTitle" class="rank-banner__title">★ 1 ESTRELLA ★</div>
     </div>
 
     <div id="startScreen" class="overlay-panel absolute inset-0 z-30 flex flex-col justify-between px-4 pt-4 pb-3 overflow-y-auto">
@@ -94,7 +101,7 @@
         <div class="flex flex-col gap-2.5">
           <div class="font-playful text-xs font-bold uppercase tracking-wider text-white/95 px-1 flex items-center justify-between">
             <span>Elige una canción</span>
-            <span id="songCountLabel" class="text-[10px] text-white/85">3 Clásicos</span>
+            <span id="songCountLabel" class="text-[10px] text-white/85">0 Pistas</span>
           </div>
           <div id="songList" class="flex flex-col gap-3"></div>
         </div>
@@ -113,7 +120,7 @@
       <div class="w-full max-w-xs rounded-3xl bg-fuchsia-950/80 border-2 border-white/60 p-6 shadow-[0_20px_50px_rgba(112,26,117,0.7)]">
         <div class="font-cartoon text-sm tracking-wide text-pink-200 mb-1">Juliet’s Tiles</div>
         <h2 class="text-3xl font-black text-white mb-1">Pausa</h2>
-        <p id="pauseSongName" class="text-sm text-pink-100 mb-6">Oda a la Alegría</p>
+        <p id="pauseSongName" class="text-sm text-pink-100 mb-6">Cargando...</p>
         <div class="flex flex-col gap-3">
           <button id="btnResume" type="button" class="btn-primary w-full py-3.5 rounded-full font-bold text-white text-base cursor-pointer">Continuar</button>
           <button id="btnRestartFromPause" type="button" class="w-full py-3 rounded-full bg-white/20 hover:bg-white/30 border border-white/45 font-semibold text-white text-sm transition cursor-pointer">Reintentar</button>
@@ -126,7 +133,7 @@
       <div class="w-full max-w-sm rounded-3xl bg-fuchsia-950/85 border-2 border-white/60 p-6 shadow-[0_20px_55px_rgba(112,26,117,0.75)]">
         <div class="font-cartoon text-sm tracking-wide text-pink-200 mb-2">Juliet’s Tiles</div>
         <div id="gameOverReason" class="inline-block px-3.5 py-1 rounded-full bg-pink-500/40 border border-white/50 text-white text-xs font-bold uppercase tracking-wider mb-3">¡Fin de partida!</div>
-        <h2 id="gameOverSongTitle" class="text-2xl font-extrabold text-white">Oda a la Alegría</h2>
+        <h2 id="gameOverSongTitle" class="text-2xl font-extrabold text-white">Cargando...</h2>
         <div id="finalAwards" class="flex items-center justify-center gap-2 my-3 text-4xl"></div>
         <div class="my-3">
           <div class="text-xs font-bold uppercase tracking-wider text-pink-100/80">Puntuación</div>
@@ -155,8 +162,8 @@
     </div>
   </div>
 
-  <script src="./audio.js?v=3"></script>
-  <script src="./songs.js?v=3"></script>
-  <script src="./game.js?v=3"></script>
+  <script src="./audio.js?v=5"></script>
+  <script src="./songs.js?v=5"></script>
+  <script src="./game.js?v=5"></script>
 </body>
 </html>
