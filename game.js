@@ -66,9 +66,11 @@
     audio: new Audio(),
     currentSrc: '',
     isPausedByUser: false,
+    pausedAt: 0,
     play(src, startSec) {
       if (!src) return;
       this.isPausedByUser = false;
+      this.pausedAt = 0;
       if (this.currentSrc !== src) {
         this.audio.src = src;
         this.currentSrc = src;
@@ -88,16 +90,28 @@
     },
     pause() {
       this.isPausedByUser = true;
+      try { this.pausedAt = this.audio.currentTime || 0; } catch (e) {}
       this.audio.pause();
     },
     resume() {
       if (!this.currentSrc) return;
       this.isPausedByUser = false;
       this.audio.muted = Boolean(synth.muted);
-      this.audio.play().catch(function () {});
+      const resumeAt = this.pausedAt;
+      const playNow = () => {
+        try {
+          if (resumeAt > 0 && Math.abs(this.audio.currentTime - resumeAt) > 0.4) {
+            this.audio.currentTime = resumeAt;
+          }
+        } catch (e) {}
+        this.audio.play().catch(function () {});
+      };
+      if (this.audio.readyState >= 1) playNow();
+      else this.audio.addEventListener('loadedmetadata', playNow, { once: true });
     },
     stop() {
       this.isPausedByUser = false;
+      this.pausedAt = 0;
       this.audio.pause();
       try { this.audio.currentTime = 0; } catch (e) {}
     },
@@ -110,6 +124,7 @@
   let SONGS = [];
 
   const STAR_INTERVAL_SEC = 40; // Cada 40s una estrella; 160s = Maestría Épica
+  const MAX_LIVES = 3;
 
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas ? canvas.getContext('2d') : null;
@@ -120,6 +135,10 @@
   const progressFill = document.getElementById('progressFill');
   const songHudLabel = document.getElementById('songHudLabel');
   const hudAwards = document.getElementById('hudAwards');
+  const livesBar = document.getElementById('livesBar');
+  const rankBanner = document.getElementById('rankBanner');
+  const rankBannerTitle = document.getElementById('rankBannerTitle');
+  const rankBannerSub = document.getElementById('rankBannerSub');
   const bgDynamic = document.getElementById('bgDynamic');
 
   const startScreen = document.getElementById('startScreen');
@@ -163,17 +182,22 @@
   let gameState = 'menu';
   let currentSong = null;
   let tiles = [];
+  let heartPickups = [];
+  let nextHeartSpawnTime = 14;
   let particles = [];
   let energyRings = [];
   let floatingTexts = [];
   let bolts = [];
   let boltTimer = 0;
+  let lavaPhase = 0;
   let laneFlash = [0, 0, 0, 0];
   let laneError = null;
 
   const activePointers = new Map();
   const activeKeys = new Map();
 
+  let lives = MAX_LIVES;
+  let invulnTimer = 0;
   let score = 0;
   let combo = 0;
   let maxCombo = 0;
@@ -188,6 +212,7 @@
   let masteryReached = false;
   let nextTileId = 1;
   let lastFrameTime = performance.now();
+  let bannerTimeout = null;
 
   function getBestData(songId) {
     try {
@@ -229,6 +254,54 @@
         ? '<span class="' + cls + ' text-yellow-300 drop-shadow-[0_0_10px_rgba(253,224,71,0.95)]' + animCls + '">★</span>'
         : '<span class="' + cls + ' text-white/35">★</span>';
     }).join('');
+  }
+
+  function renderLivesHUD() {
+    if (!livesBar) return;
+    let html = '';
+    for (let i = 0; i < MAX_LIVES; i++) {
+      const alive = i < lives;
+      const cls = alive ? 'heart-slot is-alive' : 'heart-slot is-stone';
+      const fillGrad = alive ? 'url(#heartAliveGrad)' : 'url(#heartStoneGrad)';
+      const strokeCol = alive ? '#ffffff' : '#64748b';
+      html +=
+        '<div class="' + cls + '">' +
+          '<svg viewBox="0 0 64 60">' +
+            '<defs>' +
+              '<linearGradient id="heartAliveGrad" x1="0" y1="0" x2="0" y2="1">' +
+                '<stop offset="0%" stop-color="#ff85b3"/>' +
+                '<stop offset="50%" stop-color="#ec4899"/>' +
+                '<stop offset="100%" stop-color="#9d174d"/>' +
+              '</linearGradient>' +
+              '<linearGradient id="heartStoneGrad" x1="0" y1="0" x2="0" y2="1">' +
+                '<stop offset="0%" stop-color="#6b7280"/>' +
+                '<stop offset="55%" stop-color="#3f3f46"/>' +
+                '<stop offset="100%" stop-color="#18181b"/>' +
+              '</linearGradient>' +
+            '</defs>' +
+            '<path d="M32 54 C32 54 6 37 6 19 C6 10 13 4 21 4 C26.5 4 30.5 7 32 11 C33.5 7 37.5 4 43 4 C51 4 58 10 58 19 C58 37 32 54 32 54 Z" fill="' + fillGrad + '" stroke="' + strokeCol + '" stroke-width="3.2" stroke-linejoin="round"/>' +
+            (alive
+              ? '<ellipse cx="21" cy="17" rx="5.5" ry="3.5" transform="rotate(-25 21 17)" fill="rgba(255,255,255,0.65)"/>'
+              : '<path d="M32 12 L28 25 L35 33 L30 49" fill="none" stroke="#09090b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>') +
+          '</svg>' +
+        '</div>';
+    }
+    livesBar.innerHTML = html;
+  }
+
+  function showRankBanner(title, sub, isMastery) {
+    if (!rankBanner || !rankBannerTitle || !rankBannerSub) return;
+    rankBannerTitle.textContent = title;
+    rankBannerSub.textContent = sub || 'ASCENSO DE RITMO';
+    rankBanner.classList.remove('is-active', 'is-mastery');
+    void rankBanner.offsetWidth;
+    rankBanner.classList.add('is-active');
+    if (isMastery) rankBanner.classList.add('is-mastery');
+
+    if (bannerTimeout) clearTimeout(bannerTimeout);
+    bannerTimeout = setTimeout(function () {
+      rankBanner.classList.remove('is-active', 'is-mastery');
+    }, isMastery ? 1400 : 1200);
   }
 
   function triggerMilestoneFlash() {
@@ -355,16 +428,21 @@
 
     currentSong = SONGS[selectedSongIndex] || SONGS[0];
     tiles = [];
+    heartPickups = [];
+    nextHeartSpawnTime = 14;
     particles = [];
     energyRings = [];
     floatingTexts = [];
     bolts = [];
     boltTimer = 0;
+    lavaPhase = 0;
     laneFlash = [0, 0, 0, 0];
     laneError = null;
     activePointers.clear();
     activeKeys.clear();
 
+    lives = MAX_LIVES;
+    invulnTimer = 0;
     score = 0;
     combo = 0;
     maxCombo = 0;
@@ -393,6 +471,7 @@
     if (hud) hud.classList.remove('hidden');
 
     if (songHudLabel) songHudLabel.textContent = currentSong.title;
+    renderLivesHUD();
     updateHUD();
     updateAtmosphere();
   }
@@ -419,12 +498,34 @@
   function backToMenu() {
     bgm.stop();
     gameState = 'menu';
-    if (bgDynamic) bgDynamic.style.filter = 'none';
+    if (bgDynamic) {
+      bgDynamic.classList.remove('tier-0', 'tier-1', 'tier-2', 'tier-3', 'tier-mastery');
+      bgDynamic.classList.add('tier-0');
+      bgDynamic.style.filter = 'none';
+    }
     if (hud) hud.classList.add('hidden');
     if (pauseScreen) { pauseScreen.classList.add('hidden'); pauseScreen.classList.remove('flex'); }
     if (gameOverScreen) { gameOverScreen.classList.add('hidden'); gameOverScreen.classList.remove('flex'); }
     if (startScreen) startScreen.classList.remove('hidden');
     renderSongList();
+  }
+
+  function loseLife(reasonText, lane) {
+    if (gameState !== 'playing' || invulnTimer > 0) return;
+    invulnTimer = 0.45;
+    lives = Math.max(0, lives - 1);
+    combo = 0;
+    totalMisses++;
+    if (typeof lane === 'number') laneError = { lane: lane, timer: 0.65 };
+    if (synth.playMiss) synth.playMiss();
+    renderLivesHUD();
+    updateHUD();
+
+    if (lives <= 0) {
+      triggerGameOver(reasonText || 'Sin vidas');
+    } else {
+      spawnFloatingText(width / 2, hitLineY - 55, '¡-1 VIDA!', '#fb7185');
+    }
   }
 
   function triggerGameOver(reasonText) {
@@ -456,17 +557,10 @@
 
   function updateAtmosphere() {
     if (!bgDynamic) return;
-    if (masteryReached) {
-      bgDynamic.style.filter = 'hue-rotate(110deg) saturate(1.65) brightness(1.08)';
-    } else if (awardsReached >= 3) {
-      bgDynamic.style.filter = 'hue-rotate(255deg) saturate(1.35) brightness(0.62)';
-    } else if (awardsReached === 2) {
-      bgDynamic.style.filter = 'hue-rotate(42deg) saturate(1.3) brightness(0.88)';
-    } else if (awardsReached === 1) {
-      bgDynamic.style.filter = 'hue-rotate(-24deg) saturate(1.2) brightness(0.96)';
-    } else {
-      bgDynamic.style.filter = 'none';
-    }
+    bgDynamic.style.filter = '';
+    bgDynamic.classList.remove('tier-0', 'tier-1', 'tier-2', 'tier-3', 'tier-mastery');
+    if (masteryReached) bgDynamic.classList.add('tier-mastery');
+    else bgDynamic.classList.add('tier-' + Math.max(0, Math.min(3, awardsReached)));
   }
 
   function spawnLightningBolt(epic) {
@@ -519,6 +613,11 @@
     if (leveledUp) {
       triggerMilestoneFlash();
       updateAtmosphere();
+      showRankBanner(
+        masteryReached ? '✦ MAESTRÍA ÉPICA ✦' : ('★ ' + awardsReached + (awardsReached === 1 ? ' ESTRELLA' : ' ESTRELLAS') + ' ★'),
+        masteryReached ? 'MODO ARCOÍRIS DESATADO' : (awardsReached === 3 ? 'NÚCLEO DE LAVA' : 'VELOCIDAD EN AUMENTO'),
+        masteryReached
+      );
       spawnEnergyRing(width / 2, height * 0.45, masteryReached ? '#ffffff' : '#fde047');
       spawnFloatingText(
         width / 2,
@@ -608,6 +707,27 @@
     if (synth.ensureContext) synth.ensureContext();
     laneFlash[lane] = 1;
 
+    // Recoger corazón coleccionable si está cerca de la línea de golpe
+    for (let i = heartPickups.length - 1; i >= 0; i--) {
+      const h = heartPickups[i];
+      if (h.lane === lane && Math.abs(h.y - hitLineY) < 95) {
+        const cx = lane * laneWidth + laneWidth / 2;
+        if (lives < MAX_LIVES) {
+          lives++;
+          renderLivesHUD();
+          spawnFloatingText(cx, hitLineY - 40, '+1 VIDA ♥', '#ff85b3');
+        } else {
+          score += 1000;
+          updateHUD();
+          spawnFloatingText(cx, hitLineY - 40, '+1000 PTS!', '#fde047');
+        }
+        spawnEnergyRing(cx, hitLineY, '#ff4d8d');
+        spawnParticles(cx, hitLineY, '#ff4d8d', 20);
+        heartPickups.splice(i, 1);
+        return;
+      }
+    }
+
     let candidate = null;
     for (let i = 0; i < tiles.length; i++) {
       const t = tiles[i];
@@ -634,9 +754,7 @@
       }
     }
 
-    totalMisses++;
-    laneError = { lane, timer: 0.7 };
-    triggerGameOver('Carril vacío');
+    loseLife('Sin vidas', lane);
   }
 
   function handleLaneRelease(sourceId, lane, isPointer) {
@@ -739,15 +857,35 @@
 
     if (gameState !== 'playing') return;
     songTime += dt;
+    lavaPhase += dt * (awardsReached >= 3 ? 2.4 : 1.0);
+    if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
 
     const starBonus = awardsReached * 0.16 + (masteryReached ? 0.25 : 0);
     liveRamp = Math.min(2.2, 1 + starBonus + Math.min(0.25, (songTime / 180) * 0.25));
+
+    // Corazones coleccionables eventuales
+    if (songTime >= nextHeartSpawnTime) {
+      heartPickups.push({
+        lane: Math.floor(Math.random() * LANE_COUNT),
+        y: -48,
+        speed: (currentSong ? currentSong.baseSpeed : 340) * liveRamp * 0.85,
+        phase: Math.random() * Math.PI * 2
+      });
+      nextHeartSpawnTime = songTime + 16 + Math.random() * 14;
+    }
+
+    for (let i = heartPickups.length - 1; i >= 0; i--) {
+      const h = heartPickups[i];
+      h.y += h.speed * dt;
+      h.phase += dt * 6;
+      if (h.y > height + 70) heartPickups.splice(i, 1);
+    }
 
     if (awardsReached >= 3 || masteryReached) {
       boltTimer -= dt;
       if (boltTimer <= 0) {
         spawnLightningBolt(masteryReached);
-        boltTimer = masteryReached ? (0.9 + Math.random() * 0.9) : (2.2 + Math.random() * 1.8);
+        boltTimer = masteryReached ? (0.85 + Math.random() * 0.85) : (1.9 + Math.random() * 1.5);
       }
     }
 
@@ -772,10 +910,8 @@
 
       if (t.state === 'pending' && b.topY > height + 6) {
         t.state = 'missed';
-        totalMisses++;
-        laneError = { lane: t.lane, timer: 0.7 };
-        triggerGameOver('Nota perdida');
-        return;
+        loseLife('Nota perdida', t.lane);
+        if (gameState === 'gameover') return;
       }
 
       if (b.topY > height + 180) tiles.splice(i, 1);
@@ -815,15 +951,29 @@
     ctx.clearRect(0, 0, width, height);
 
     if (masteryReached) {
-      const gEpic = ctx.createLinearGradient(0, 0, width, height);
-      gEpic.addColorStop(0, 'rgba(255, 77, 109, 0.16)');
-      gEpic.addColorStop(0.5, 'rgba(0, 245, 212, 0.12)');
-      gEpic.addColorStop(1, 'rgba(199, 125, 255, 0.18)');
-      ctx.fillStyle = gEpic;
+      const grad = ctx.createLinearGradient(0, 0, width, height);
+      const shift = (lavaPhase * 0.15) % 1;
+      grad.addColorStop(0, 'hsla(' + ((shift * 360) % 360) + ', 95%, 55%, 0.22)');
+      grad.addColorStop(0.5, 'hsla(' + ((shift * 360 + 120) % 360) + ', 95%, 55%, 0.16)');
+      grad.addColorStop(1, 'hsla(' + ((shift * 360 + 240) % 360) + ', 95%, 55%, 0.24)');
+      ctx.fillStyle = grad;
       ctx.fillRect(0, 0, width, height);
     } else if (awardsReached >= 3) {
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+      const darkGrad = ctx.createLinearGradient(0, 0, 0, height);
+      darkGrad.addColorStop(0, 'rgba(9, 6, 16, 0.74)');
+      darkGrad.addColorStop(0.65, 'rgba(38, 9, 14, 0.80)');
+      darkGrad.addColorStop(1, 'rgba(124, 22, 12, 0.90)');
+      ctx.fillStyle = darkGrad;
       ctx.fillRect(0, 0, width, height);
+
+      const pulse = 0.5 + 0.5 * Math.sin(lavaPhase * 2.2);
+      const lavaH = 88 + pulse * 24;
+      const lavaGrad = ctx.createLinearGradient(0, height - lavaH, 0, height);
+      lavaGrad.addColorStop(0, 'rgba(255, 85, 0, 0)');
+      lavaGrad.addColorStop(0.45, 'rgba(255, 69, 0, 0.58)');
+      lavaGrad.addColorStop(1, 'rgba(255, 210, 63, 0.85)');
+      ctx.fillStyle = lavaGrad;
+      ctx.fillRect(0, height - lavaH, width, lavaH);
     }
 
     const energyBoost = (combo >= 10 || awardsReached >= 2) ? 1.28 : 1;
@@ -860,7 +1010,6 @@
       }
     }
 
-    // Rayos en 3 estrellas y Maestría Épica
     for (let i = 0; i < bolts.length; i++) {
       const b = bolts[i];
       const alpha = Math.max(0, b.life / b.maxLife);
@@ -995,6 +1144,21 @@
         ctx.fill();
       }
 
+      ctx.restore();
+    }
+
+    for (let i = 0; i < heartPickups.length; i++) {
+      const h = heartPickups[i];
+      const cx = h.lane * laneWidth + laneWidth / 2;
+      const bob = Math.sin(h.phase) * 5;
+      ctx.save();
+      ctx.translate(cx, h.y + bob);
+      ctx.shadowColor = '#ff2a85';
+      ctx.shadowBlur = 18;
+      ctx.font = '34px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('💖', 0, 0);
       ctx.restore();
     }
 
