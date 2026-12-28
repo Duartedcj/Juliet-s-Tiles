@@ -91,70 +91,8 @@
     }
   };
 
-  const DEFAULT_SONGS = [
-    {
-      id: 'ode_to_joy',
-      title: 'Oda a la Alegría',
-      composer: 'L. v. Beethoven',
-      difficulty: 'Fácil',
-      diffColor: 'text-emerald-200 bg-emerald-500/25 border-emerald-300/40',
-      bpm: 112,
-      baseSpeed: 340,
-      notes: [
-        ['E4', 1, 1], ['E4', 1, 1], ['F4', 1, 2], ['G4', 1, 3],
-        ['G4', 1, 3], ['F4', 1, 2], ['E4', 1, 1], ['D4', 1, 0],
-        ['C4', 1, 0], ['C4', 1, 0], ['D4', 1, 1], ['E4', 1, 2],
-        ['E4', 1.5, 2, true], ['D4', 0.5, 1], ['D4', 2, 1, true],
-        ['E4', 1, 2], ['E4', 1, 2], ['F4', 1, 3], ['G4', 1, 3],
-        ['G4', 1, 2], ['F4', 1, 1], ['E4', 1, 1], ['D4', 1, 0],
-        ['C4', 1, 0], ['C4', 1, 1], ['D4', 1, 2], ['E4', 1, 3],
-        ['D4', 1.5, 1, true], ['C4', 0.5, 0], ['C4', 2, 0, true]
-      ]
-    },
-    {
-      id: 'fur_elise',
-      title: 'Para Elisa',
-      composer: 'L. v. Beethoven',
-      difficulty: 'Media',
-      diffColor: 'text-amber-200 bg-amber-500/25 border-amber-300/40',
-      bpm: 126,
-      baseSpeed: 390,
-      notes: [
-        ['E5', 0.6, 3], ['D#5', 0.6, 2], ['E5', 0.6, 3], ['D#5', 0.6, 2],
-        ['E5', 0.6, 3], ['B4', 0.6, 1], ['D5', 0.6, 2], ['C5', 0.6, 1],
-        ['A4', 1.5, 0, true], ['C4', 0.6, 0], ['E4', 0.6, 1], ['A4', 0.6, 2],
-        ['B4', 1.5, 3, true], ['E4', 0.6, 1], ['G#4', 0.6, 2], ['B4', 0.6, 3],
-        ['C5', 1.5, 2, true], ['E4', 0.6, 0],
-        ['E5', 0.6, 3], ['D#5', 0.6, 2], ['E5', 0.6, 3], ['D#5', 0.6, 2],
-        ['E5', 0.6, 3], ['B4', 0.6, 1], ['D5', 0.6, 2], ['C5', 0.6, 1],
-        ['A4', 1.6, 0, true]
-      ]
-    },
-    {
-      id: 'canon_in_d',
-      title: 'Canon en Re',
-      composer: 'J. Pachelbel',
-      difficulty: 'Difícil',
-      diffColor: 'text-rose-200 bg-rose-500/25 border-rose-300/40',
-      bpm: 136,
-      baseSpeed: 440,
-      notes: [
-        ['F#5', 1, 3], ['E5', 1, 2], ['D5', 1, 1], ['C#5', 1, 0],
-        ['B4', 1, 1], ['A4', 1, 0], ['B4', 1, 2], ['C#5', 1, 3],
-        ['D5', 0.55, 1], ['F#5', 0.55, 3], ['A5', 0.55, 2], ['G5', 0.55, 3],
-        ['F#5', 0.55, 2], ['D5', 0.55, 1], ['F#5', 0.55, 3], ['E5', 0.55, 2],
-        ['D5', 0.55, 1], ['B4', 0.55, 0], ['D5', 0.55, 1], ['A4', 0.55, 0],
-        ['G4', 0.55, 0], ['B4', 0.55, 1], ['C#5', 0.55, 2], ['A4', 0.55, 3],
-        ['D5', 1, 1], ['F#5', 1, 3], ['E5', 1, 2], ['A5', 1, 3],
-        ['F#5', 1, 2], ['D5', 1, 1], ['G5', 1, 3], ['E5', 1.5, 2, true],
-        ['D5', 2, 1, true]
-      ]
-    }
-  ];
-
-  let SONGS = (Array.isArray(window.FALLBACK_SONGS) && window.FALLBACK_SONGS.length)
-    ? window.FALLBACK_SONGS.slice()
-    : DEFAULT_SONGS.slice();
+  const DEFAULT_SONGS = [];
+  let SONGS = [];
 
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas ? canvas.getContext('2d') : null;
@@ -206,7 +144,7 @@
   let hitLineY = 560;
 
   let gameState = 'menu';
-  let currentSong = SONGS[0];
+  let currentSong = null;
   let tiles = [];
   let particles = [];
   let energyRings = [];
@@ -224,6 +162,7 @@
   let totalMisses = 0;
   let lap = 1;
   let speedMultiplier = 1;
+  let liveRamp = 1;
   let songTime = 0;
   let scheduledEndTime = 0;
   let awardsReached = 0;
@@ -266,6 +205,15 @@
   function renderSongList() {
     if (!songListEl) return;
     songListEl.innerHTML = '';
+
+    if (!SONGS.length) {
+      songListEl.innerHTML = '<div class="text-center text-sm text-white/85 py-6">No hay canciones en playlist.json</div>';
+      if (btnPlay) btnPlay.disabled = true;
+      return;
+    }
+
+    if (btnPlay) btnPlay.disabled = false;
+
     SONGS.forEach(function (song, idx) {
       const best = getBestData(song.id);
       const isSelected = idx === selectedSongIndex;
@@ -317,6 +265,7 @@
   window.addEventListener('resize', resizeCanvas);
 
   function appendSongLap(startTime, speedScale) {
+    if (!currentSong) return;
     const secPerBeat = 60 / currentSong.bpm;
     let t = startTime;
     const speed = currentSong.baseSpeed * speedScale;
@@ -350,6 +299,7 @@
   }
 
   function startGame() {
+    if (!SONGS.length) return;
     if (synth.ensureContext) synth.ensureContext();
     resizeCanvas();
 
@@ -370,6 +320,7 @@
     totalMisses = 0;
     lap = 1;
     speedMultiplier = 1;
+    liveRamp = 1;
     awardsReached = 0;
     songTime = 0;
     nextTileId = 1;
@@ -397,7 +348,7 @@
     if (gameState === 'playing') {
       gameState = 'paused';
       bgm.pause();
-      if (pauseSongName) pauseSongName.textContent = currentSong.title;
+      if (pauseSongName && currentSong) pauseSongName.textContent = currentSong.title;
       if (pauseScreen) { pauseScreen.classList.remove('hidden'); pauseScreen.classList.add('flex'); }
     } else if (gameState === 'paused') {
       resumeGame();
@@ -423,7 +374,7 @@
   }
 
   function triggerGameOver(reasonText) {
-    if (gameState === 'gameover') return;
+    if (gameState === 'gameover' || !currentSong) return;
     bgm.stop();
     gameState = 'gameover';
     if (synth.playMiss) synth.playMiss();
@@ -516,7 +467,8 @@
   }
 
   function getTileBounds(tile) {
-    const bottomY = hitLineY + (songTime - tile.hitTime) * tile.speed;
+    const effectiveSpeed = tile.speed * liveRamp;
+    const bottomY = hitLineY + (songTime - tile.hitTime) * effectiveSpeed;
     const topY = bottomY - tile.height;
     const x = tile.lane * laneWidth;
     return { x, topY, bottomY, width: laneWidth, height: tile.height };
@@ -551,7 +503,7 @@
   }
 
   function handleLanePress(lane, sourceId, isPointer) {
-    if (gameState !== 'playing') return;
+    if (gameState !== 'playing' || !currentSong) return;
     if (synth.ensureContext) synth.ensureContext();
     laneFlash[lane] = 1;
 
@@ -682,9 +634,11 @@
     if (gameState !== 'playing') return;
     songTime += dt;
 
+    liveRamp = Math.min(1.65, 1 + (songTime / 45) * 0.35 + Math.min(0.25, combo * 0.005));
+
     if (songTime > scheduledEndTime - 2.6) {
       lap++;
-      speedMultiplier = Math.min(1.65, 1 + (lap - 1) * 0.14);
+      speedMultiplier = Math.min(2.15, 1 + (lap - 1) * 0.25);
       appendSongLap(scheduledEndTime, speedMultiplier);
       updateBackgroundTint();
     }
@@ -987,31 +941,37 @@
     return notes;
   }
 
-  function mergePlaylist(items) {
-    if (!Array.isArray(items) || !items.length) return;
-    const existingIds = new Set(SONGS.map(function (s) { return s.id; }));
-    const mapped = items
-      .filter(function (item) { return item && !existingIds.has(item.id); })
-      .map(function (item, i) {
-        const title = item.title || ('Pista ' + (i + 1));
-        return {
-          id: item.id || ('remote_' + i),
-          title: title,
-          composer: item.composer || 'Vercel',
-          difficulty: item.difficulty || 'MP3',
-          bpm: Number(item.bpm) || 124,
-          baseSpeed: Number(item.baseSpeed) || 400,
-          audioSrc: item.audioSrc,
-          muteSynth: item.muteSynth !== false,
-          notes: Array.isArray(item.notes) && item.notes.length
-            ? item.notes
-            : buildNotesFromTitle(title)
-        };
-      });
+  function applyPlaylist(items) {
+    if (!Array.isArray(items) || !items.length) {
+      SONGS = [];
+      currentSong = null;
+      if (songCountLabel) songCountLabel.textContent = '0 Pistas';
+      renderSongList();
+      return;
+    }
 
-    if (!mapped.length) return;
-    SONGS = SONGS.concat(mapped);
-    if (songCountLabel) songCountLabel.textContent = SONGS.length + ' Pistas';
+    SONGS = items.map(function (item, i) {
+      const title = item.title || ('Pista ' + (i + 1));
+      return {
+        id: item.id || ('remote_' + i),
+        title: title,
+        composer: item.composer || 'Playlist',
+        difficulty: item.difficulty || 'MP3',
+        bpm: Number(item.bpm) || 124,
+        baseSpeed: Number(item.baseSpeed) || 400,
+        audioSrc: item.audioSrc,
+        muteSynth: item.muteSynth !== false,
+        notes: Array.isArray(item.notes) && item.notes.length
+          ? item.notes
+          : buildNotesFromTitle(title)
+      };
+    });
+
+    if (selectedSongIndex >= SONGS.length) selectedSongIndex = 0;
+    currentSong = SONGS[selectedSongIndex];
+    if (songCountLabel) {
+      songCountLabel.textContent = SONGS.length + (SONGS.length === 1 ? ' Pista' : ' Pistas');
+    }
     renderSongList();
   }
 
@@ -1021,30 +981,15 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       })
-      .then(mergePlaylist)
+      .then(applyPlaylist)
       .catch(function (err) {
         console.warn('No se pudo cargar ./audio/playlist.json:', err);
+        applyPlaylist([]);
       });
   }
 
   resizeCanvas();
   renderSongList();
   requestAnimationFrame(gameLoop);
-
-  if (typeof window.loadSongs === 'function') {
-    window.loadSongs('./songs').then(function (loaded) {
-      if (Array.isArray(loaded) && loaded.length) {
-        SONGS = loaded;
-        currentSong = SONGS[selectedSongIndex] || SONGS[0];
-        if (songCountLabel) songCountLabel.textContent = SONGS.length + ' Pistas';
-        renderSongList();
-      }
-      loadRemotePlaylist();
-    }).catch(function () {
-      renderSongList();
-      loadRemotePlaylist();
-    });
-  } else {
-    loadRemotePlaylist();
-  }
+  loadRemotePlaylist();
 })();
