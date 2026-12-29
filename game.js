@@ -432,8 +432,7 @@
         state: 'pending',
         holdProgress: 0,
         holdStartRatio: 0,
-        holdEndRatio: 0,
-        holdScoreAcc: 0
+        holdEndRatio: 0
       });
       t += durationSec;
     });
@@ -533,7 +532,7 @@
     renderSongList();
   }
 
-  function loseLife(reasonText, lane) {
+  function loseLife(reasonText, lane, fxX, fxY) {
     if (gameState !== 'playing' || invulnTimer > 0) return;
     invulnTimer = 0.45;
     lives = Math.max(0, lives - 1);
@@ -544,10 +543,13 @@
     renderLivesHUD();
     updateHUD();
 
+    const x = typeof fxX === 'number' ? fxX : (typeof lane === 'number' ? lane * laneWidth + laneWidth / 2 : width / 2);
+    const y = typeof fxY === 'number' ? fxY : hitLineY - 40;
+
     if (lives <= 0) {
       triggerGameOver(reasonText || 'Sin vidas');
     } else {
-      spawnFloatingText(width / 2, hitLineY - 55, '¡-1 VIDA!', '#fb7185');
+      spawnFloatingText(x, y, '¡-1 VIDA!', '#fb7185');
     }
   }
 
@@ -704,35 +706,36 @@
     return { x, topY, bottomY, width: laneWidth, height: tile.height };
   }
 
-  function computeCenterPrecision(tile, b) {
+  function computeCenterPrecision(tile, b, touchY) {
     const centerY = (b.topY + b.bottomY) * 0.5;
-    const halfH = Math.max(30, b.height * 0.5);
-    const normDist = Math.min(1, Math.abs(centerY - hitLineY) / halfH);
-    return 1 - normDist; // 1 = centro exacto, 0 = extremo
+    const halfH = Math.max(24, b.height * 0.5);
+    const refY = typeof touchY === 'number' ? touchY : hitLineY;
+    const normDist = Math.min(1, Math.abs(refY - centerY) / halfH);
+    return 1 - normDist; // 1 = centro del cuadro, 0 = extremo
   }
 
-  function evaluateHit(tile) {
+  function evaluateHit(tile, fxX, fxY) {
     const b = getTileBounds(tile);
     const mult = combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
-    const cx = tile.lane * laneWidth + laneWidth / 2;
-    const cy = Math.min(height - 90, Math.max(120, hitLineY - 12));
+    const cx = typeof fxX === 'number' ? fxX : (tile.lane * laneWidth + laneWidth / 2);
+    const cy = typeof fxY === 'number' ? fxY : (b.topY + b.bottomY) * 0.5;
 
     if (tile.isHold) {
-      const startPrec = computeCenterPrecision(tile, b);
+      const startPrec = computeCenterPrecision(tile, b, cy);
       tile.holdStartRatio = startPrec;
       combo++;
       if (combo > maxCombo) maxCombo = combo;
       totalHits++;
-      const basePts = startPrec >= 0.72 ? 6 : (startPrec >= 0.4 ? 4 : 2);
+      const basePts = startPrec >= 0.68 ? 6 : (startPrec >= 0.36 ? 4 : 2);
       score += basePts * mult;
-      spawnEnergyRing(cx, cy, startPrec >= 0.72 ? '#fde047' : '#f472b6');
+      spawnEnergyRing(cx, cy, startPrec >= 0.68 ? '#fde047' : '#f472b6');
       spawnParticles(cx, cy, '#ffffff', 16);
-      spawnFloatingText(cx, cy - 30, startPrec >= 0.72 ? '¡CENTRO x2!' : '¡SOSTÉN!', '#fde047');
+      spawnFloatingText(cx, cy - 22, startPrec >= 0.68 ? '¡CENTRO x2!' : '¡SOSTÉN!', '#fde047');
       updateHUD();
       return;
     }
 
-    const prec = computeCenterPrecision(tile, b);
+    const prec = computeCenterPrecision(tile, b, cy);
     let label = '¡Bien!';
     let color = '#ec4899';
     let pts = 2;
@@ -757,94 +760,108 @@
     spawnEnergyRing(cx, cy, color);
     spawnEnergyRing(cx, cy, '#ffffff');
     spawnParticles(cx, cy, color, boostMult === 2 ? 24 : 14);
-    spawnFloatingText(cx, cy - 30, label, color);
+    spawnFloatingText(cx, cy - 22, label, color);
     updateHUD();
   }
 
-  function finalizeHold(tile, completedFull) {
+  function finalizeHold(tile, completedFull, fxX, fxY) {
     if (!tile || tile.state !== 'holding') return;
     tile.state = 'hit';
     const mult = combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
     const b = getTileBounds(tile);
-    const endPrec = computeCenterPrecision(tile, b);
+    const endY = typeof fxY === 'number' ? fxY : b.bottomY;
+    const endPrec = computeCenterPrecision(tile, b, endY);
     tile.holdEndRatio = endPrec;
     const avgPrec = (tile.holdStartRatio + endPrec) * 0.5;
-    const cx = tile.lane * laneWidth + laneWidth / 2;
+    const cx = typeof fxX === 'number' ? fxX : (tile.lane * laneWidth + laneWidth / 2);
+    const cy = Math.max(80, Math.min(height - 60, endY));
 
-    if (completedFull && avgPrec >= 0.65) {
+    if (completedFull && avgPrec >= 0.62) {
       score += 10 * mult * 2;
-      spawnFloatingText(cx, hitLineY - 58, '¡LARGO EXCELENTE! x2', '#fde047');
-      spawnParticles(cx, hitLineY - 20, '#fde047', 22);
-    } else if (completedFull || avgPrec >= 0.38) {
+      spawnFloatingText(cx, cy - 26, '¡LARGO EXCELENTE! x2', '#fde047');
+      spawnParticles(cx, cy, '#fde047', 22);
+    } else if (completedFull || avgPrec >= 0.35) {
       score += 6 * mult;
-      spawnFloatingText(cx, hitLineY - 52, '¡Buen cierre!', '#f472b6');
-      spawnParticles(cx, hitLineY - 20, '#f472b6', 14);
+      spawnFloatingText(cx, cy - 24, '¡Buen cierre!', '#f472b6');
+      spawnParticles(cx, cy, '#f472b6', 14);
     } else {
       score += 2 * mult;
-      spawnFloatingText(cx, hitLineY - 46, '¡Bien!', '#e879f9');
+      spawnFloatingText(cx, cy - 22, '¡Bien!', '#e879f9');
     }
     updateHUD();
   }
 
-  function handleLanePress(lane, sourceId, isPointer) {
+  function handleLanePress(lane, sourceId, isPointer, touchX, touchY) {
     if (gameState !== 'playing' || !currentSong) return;
     if (synth.ensureContext) synth.ensureContext();
     laneFlash[lane] = 1;
 
-    // Recoger corazón coleccionable grande
+    const fxX = typeof touchX === 'number' ? touchX : (lane * laneWidth + laneWidth / 2);
+    const fxY = typeof touchY === 'number' ? touchY : hitLineY;
+
+    // Recoger corazón coleccionable grande en cualquier parte del carril
     for (let i = heartPickups.length - 1; i >= 0; i--) {
       const h = heartPickups[i];
-      if (h.lane === lane && Math.abs(h.y - hitLineY) < 115) {
-        const cx = lane * laneWidth + laneWidth / 2;
+      if (h.lane === lane && Math.abs(h.y - fxY) < 120) {
         if (lives < MAX_LIVES) {
           lives++;
           renderLivesHUD();
-          spawnFloatingText(cx, hitLineY - 44, '+1 VIDA ♥', '#ff85b3');
+          spawnFloatingText(fxX, fxY - 26, '+1 VIDA ♥', '#ff85b3');
         } else {
           score += 1000;
           updateHUD();
-          spawnFloatingText(cx, hitLineY - 44, '+1000 PTS!', '#fde047');
+          spawnFloatingText(fxX, fxY - 26, '+1000 PTS!', '#fde047');
         }
-        spawnEnergyRing(cx, hitLineY, '#ff4d8d');
-        spawnParticles(cx, hitLineY, '#ff4d8d', 26);
+        spawnEnergyRing(fxX, fxY, '#ff4d8d');
+        spawnParticles(fxX, fxY, '#ff4d8d', 26);
         heartPickups.splice(i, 1);
         return;
       }
     }
 
+    // Buscar ficha en el carril que cubra el toque (o la más cercana en pantalla)
     let candidate = null;
+    let bestScore = Infinity;
+
     for (let i = 0; i < tiles.length; i++) {
       const t = tiles[i];
-      if (t.state === 'pending' && t.lane === lane) {
-        if (!candidate || t.hitTime < candidate.hitTime) candidate = t;
+      if (t.state !== 'pending' || t.lane !== lane) continue;
+      const b = getTileBounds(t);
+      if (b.bottomY < -60 || b.topY > height + 60) continue;
+
+      const inside = (typeof touchY === 'number') && (touchY >= b.topY - 24 && touchY <= b.bottomY + 24);
+      const centerDist = Math.abs(((b.topY + b.bottomY) * 0.5) - fxY);
+      const rank = inside ? centerDist * 0.25 : centerDist + 400;
+      if (rank < bestScore) {
+        bestScore = rank;
+        candidate = t;
       }
     }
 
     if (candidate) {
-      const b = getTileBounds(candidate);
-      if (b.bottomY > -40 && b.topY < height + 30) {
-        if (!currentSong.muteSynth && synth.playNote) {
-          synth.playNote(candidate.noteName, candidate.durationSec);
-        }
-        if (candidate.isHold) {
-          candidate.state = 'holding';
-          if (isPointer) activePointers.set(sourceId, { lane, tile: candidate });
-          else activeKeys.set(lane, { tile: candidate });
-        } else {
-          candidate.state = 'hit';
-        }
-        evaluateHit(candidate);
-        return;
+      if (!currentSong.muteSynth && synth.playNote) {
+        synth.playNote(candidate.noteName, candidate.durationSec);
       }
+      if (candidate.isHold) {
+        candidate.state = 'holding';
+        if (isPointer) activePointers.set(sourceId, { lane, tile: candidate, x: fxX, y: fxY });
+        else activeKeys.set(lane, { tile: candidate, x: fxX, y: fxY });
+      } else {
+        candidate.state = 'hit';
+      }
+      evaluateHit(candidate, fxX, fxY);
+      return;
     }
 
-    loseLife('Sin vidas', lane);
+    loseLife('Sin vidas', lane, fxX, fxY);
   }
 
-  function handleLaneRelease(sourceId, lane, isPointer) {
+  function handleLaneRelease(sourceId, lane, isPointer, touchX, touchY) {
     const entry = isPointer ? activePointers.get(sourceId) : activeKeys.get(lane);
     if (entry && entry.tile && entry.tile.state === 'holding') {
-      finalizeHold(entry.tile, entry.tile.holdProgress >= 0.88);
+      const rx = typeof touchX === 'number' ? touchX : entry.x;
+      const ry = typeof touchY === 'number' ? touchY : entry.y;
+      finalizeHold(entry.tile, entry.tile.holdProgress >= 0.85, rx, ry);
     }
     if (isPointer) activePointers.delete(sourceId);
     else activeKeys.delete(lane);
@@ -855,18 +872,22 @@
       e.preventDefault();
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
       const lane = Math.max(0, Math.min(LANE_COUNT - 1, Math.floor(x / laneWidth)));
-      handleLanePress(lane, e.pointerId, true);
+      handleLanePress(lane, e.pointerId, true, x, y);
     });
 
     canvas.addEventListener('pointerup', function (e) {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
       const entry = activePointers.get(e.pointerId);
-      if (entry) handleLaneRelease(e.pointerId, entry.lane, true);
+      if (entry) handleLaneRelease(e.pointerId, entry.lane, true, x, y);
     });
 
     canvas.addEventListener('pointercancel', function (e) {
       const entry = activePointers.get(e.pointerId);
-      if (entry) handleLaneRelease(e.pointerId, entry.lane, true);
+      if (entry) handleLaneRelease(e.pointerId, entry.lane, true, entry.x, entry.y);
     });
   }
 
@@ -879,7 +900,7 @@
     }
     if (Object.prototype.hasOwnProperty.call(KEY_TO_LANE, key)) {
       const lane = KEY_TO_LANE[key];
-      handleLanePress(lane, 'key_' + lane, false);
+      handleLanePress(lane, 'key_' + lane, false, lane * laneWidth + laneWidth / 2, hitLineY);
     }
   });
 
@@ -887,7 +908,7 @@
     const key = (e.key || '').toLowerCase();
     if (Object.prototype.hasOwnProperty.call(KEY_TO_LANE, key)) {
       const lane = KEY_TO_LANE[key];
-      handleLaneRelease('key_' + lane, lane, false);
+      handleLaneRelease('key_' + lane, lane, false, lane * laneWidth + laneWidth / 2, hitLineY);
     }
   });
 
@@ -1001,14 +1022,14 @@
         t.holdProgress = Math.min(1, t.holdProgress + dt / Math.max(0.18, t.durationSec * 0.85));
         if (Math.random() < 0.35) {
           score += 1;
-          spawnParticles(t.lane * laneWidth + laneWidth / 2, hitLineY - 10, '#f472b6', 1);
+          spawnParticles(t.lane * laneWidth + laneWidth / 2, Math.min(height - 40, b.bottomY), '#f472b6', 1);
         }
-        if (t.holdProgress >= 1) finalizeHold(t, true);
+        if (t.holdProgress >= 1) finalizeHold(t, true, t.lane * laneWidth + laneWidth / 2, b.bottomY);
       }
 
       if (t.state === 'pending' && b.topY > height + 6) {
         t.state = 'missed';
-        loseLife('Nota perdida', t.lane);
+        loseLife('Nota perdida', t.lane, t.lane * laneWidth + laneWidth / 2, height - 60);
         if (gameState === 'gameover') return;
       }
 
@@ -1085,7 +1106,6 @@
       ctx.fillRect(0, height - lavaH, width, lavaH);
     }
 
-    // Haz de luz diagonal vivo que cruza el tablero
     const sweepX = ((sweepPhase % 1.4) - 0.2) * width;
     const sweepGrad = ctx.createLinearGradient(sweepX - 90, 0, sweepX + 90, height);
     sweepGrad.addColorStop(0, 'rgba(255,255,255,0)');
@@ -1094,7 +1114,6 @@
     ctx.fillStyle = sweepGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Motas brillantes flotantes
     for (let i = 0; i < ambientMotes.length; i++) {
       const m = ambientMotes[i];
       const alpha = 0.22 + 0.35 * Math.sin(m.phase);
@@ -1115,10 +1134,10 @@
       }
 
       if (laneFlash[i] > 0) {
-        const g = ctx.createLinearGradient(0, hitLineY - 260, 0, height);
-        g.addColorStop(0, 'rgba(244, 114, 182, 0)');
-        g.addColorStop(0.55, 'rgba(236, 72, 153, ' + (0.34 * laneFlash[i] * energyBoost) + ')');
-        g.addColorStop(1, 'rgba(255, 255, 255, ' + (0.68 * laneFlash[i]) + ')');
+        const g = ctx.createLinearGradient(0, 0, 0, height);
+        g.addColorStop(0, 'rgba(244, 114, 182, ' + (0.14 * laneFlash[i]) + ')');
+        g.addColorStop(0.55, 'rgba(236, 72, 153, ' + (0.32 * laneFlash[i] * energyBoost) + ')');
+        g.addColorStop(1, 'rgba(255, 255, 255, ' + (0.58 * laneFlash[i]) + ')');
         ctx.fillStyle = g;
         ctx.fillRect(x, 0, laneWidth, height);
       }
@@ -1138,7 +1157,6 @@
       }
     }
 
-    // Rayos de alto impacto (doble capa + bifurcaciones)
     for (let i = 0; i < bolts.length; i++) {
       const b = bolts[i];
       const alpha = Math.max(0, b.life / b.maxLife);
@@ -1174,28 +1192,7 @@
       ctx.restore();
     }
 
-    const hitGrad = ctx.createLinearGradient(0, hitLineY - 12, 0, hitLineY + 12);
-    hitGrad.addColorStop(0, 'rgba(236, 72, 153, 0)');
-    hitGrad.addColorStop(0.5, awardsReached >= 2 ? 'rgba(236, 72, 153, 0.95)' : 'rgba(217, 70, 239, 0.72)');
-    hitGrad.addColorStop(1, 'rgba(236, 72, 153, 0)');
-    ctx.fillStyle = hitGrad;
-    ctx.fillRect(0, hitLineY - 12, width, 24);
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(0, hitLineY);
-    ctx.lineTo(width, hitLineY);
-    ctx.stroke();
-
-    ctx.font = '800 13px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (let i = 0; i < LANE_COUNT; i++) {
-      ctx.fillStyle = 'rgba(112, 26, 117, 0.58)';
-      ctx.fillText(LANE_KEYS[i], i * laneWidth + laneWidth / 2, hitLineY + 26);
-    }
-
+    // Estética original de tus cuadros (sin franjas extra que alteren su aspecto)
     const lanePalettes = [
       { top: '#6d28d9', mid: '#a855f7', bot: '#ec4899', pill: 'rgba(244, 114, 182, 0.42)', rim: '#3b0764' },
       { top: '#581c87', mid: '#9333ea', bot: '#f43f5e', pill: 'rgba(232, 121, 249, 0.42)', rim: '#4a044e' },
@@ -1238,13 +1235,6 @@
       ctx.fillStyle = gTile;
       ctx.fill();
 
-      // Zona dulce central visible para apuntar precisión x2
-      const sweetH = Math.min(24, drawH * 0.26);
-      const sweetY = drawY + drawH * 0.5 - sweetH * 0.5;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-      drawRoundedRect(drawX + 8, sweetY, drawW - 16, sweetH, 8);
-      ctx.fill();
-
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
       ctx.lineWidth = 3.5;
@@ -1256,30 +1246,51 @@
       drawRoundedRect(drawX + 2, drawY + 2, drawW - 4, drawH - 4, 14);
       ctx.stroke();
 
+      const pillH = Math.min(22, Math.max(12, drawH * 0.22));
+      drawRoundedRect(drawX + 9, drawY + 8, drawW - 18, pillH, pillH / 2);
+      ctx.fillStyle = pal.pill;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      drawRoundedRect(drawX + 12, drawY + drawH - 12, drawW - 24, 6, 3);
+      ctx.fill();
+
       if (t.isHold && t.state !== 'hit') {
         const lineX = drawX + drawW / 2;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
         ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(lineX, drawY + 18);
-        ctx.lineTo(lineX, drawY + drawH - 18);
+        ctx.moveTo(lineX, drawY + pillH + 14);
+        ctx.lineTo(lineX, drawY + drawH - 22);
         ctx.stroke();
 
         if (t.holdProgress > 0) {
-          const fillLen = (drawH - 36) * t.holdProgress;
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 6.5;
+          const fillLen = (drawH - (pillH + 36)) * t.holdProgress;
+          ctx.strokeStyle = '#ffffff';
+          ctx.shadowColor = '#f472b6';
+          ctx.shadowBlur = 12;
+          ctx.lineWidth = 6;
           ctx.beginPath();
-          ctx.moveTo(lineX, drawY + drawH - 18);
-          ctx.lineTo(lineX, drawY + drawH - 18 - fillLen);
+          ctx.moveTo(lineX, drawY + drawH - 22);
+          ctx.lineTo(lineX, drawY + drawH - 22 - fillLen);
           ctx.stroke();
+          ctx.shadowBlur = 0;
         }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(lineX, drawY + drawH - 18, 7.5, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       ctx.restore();
     }
 
-    // Corazones coleccionables grandes como fichas
+    // Corazones coleccionables grandes tipo ficha
     for (let i = 0; i < heartPickups.length; i++) {
       const h = heartPickups[i];
       const cx = h.lane * laneWidth + laneWidth / 2;
