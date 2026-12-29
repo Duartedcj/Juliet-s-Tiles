@@ -18,35 +18,36 @@ html, body {
   inset: 0;
   z-index: 0;
   background: linear-gradient(155deg, #3b0764 0%, #701a75 34%, #c026d3 68%, #f472b6 100%);
-  transition: filter 0.5s ease;
+  transition: filter 2.4s cubic-bezier(0.22, 1, 0.36, 1), transform 2.4s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: filter, transform;
 }
 
 .bg-orb {
   position: absolute;
   border-radius: 9999px;
   filter: blur(75px);
-  opacity: 0.52;
+  opacity: 0.56;
   pointer-events: none;
   animation: floatOrb 10s ease-in-out infinite alternate;
 }
 
 @keyframes floatOrb {
   0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(20px, -28px, 0) scale(1.12); }
+  100% { transform: translate3d(24px, -32px, 0) scale(1.16); }
 }
 
 .sparkle-dot {
   position: absolute;
   background: #ffffff;
   border-radius: 9999px;
-  box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.95), 0 0 20px rgba(244, 114, 182, 0.9);
+  box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.98), 0 0 26px rgba(244, 114, 182, 0.95);
   pointer-events: none;
   animation: twinkle 3.2s ease-in-out infinite;
 }
 
 @keyframes twinkle {
   0%, 100% { opacity: 0.25; transform: scale(0.7); }
-  50% { opacity: 1; transform: scale(1.35); }
+  50% { opacity: 1; transform: scale(1.4); }
 }
 
 .game-shell {
@@ -62,9 +63,9 @@ html, body {
   border: 2.5px solid rgba(255, 255, 255, 0.92);
   overflow: hidden;
   box-shadow:
-    0 0 0 2px rgba(244, 114, 182, 0.35),
-    0 0 75px rgba(217, 70, 239, 0.65),
-    0 0 130px rgba(88, 28, 135, 0.75);
+    0 0 0 2px rgba(244, 114, 182, 0.38),
+    0 0 80px rgba(217, 70, 239, 0.68),
+    0 0 135px rgba(88, 28, 135, 0.78);
   background: linear-gradient(180deg, #f5d0fe 0%, #e879f9 48%, #f472b6 100%);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -244,23 +245,9 @@ canvas#gameCanvas {
   filter: drop-shadow(0 1px 3px rgba(112, 26, 117, 0.35));
 }
 
-@keyframes rainbowPulse {
-  0% { filter: hue-rotate(0deg) drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)); transform: scale(1); }
-  50% { filter: hue-rotate(180deg) drop-shadow(0 0 18px rgba(244, 114, 182, 1)); transform: scale(1.14); }
-  100% { filter: hue-rotate(360deg) drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)); transform: scale(1); }
-}
-
-.mastery-star {
-  background: linear-gradient(90deg, #ff4d4d, #ffbe0b, #00f5d4, #3a86ff, #c77dff, #ff4d4d);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: rainbowPulse 2.4s linear infinite;
-}
-
 @keyframes milestoneFlash {
-  0% { opacity: 0.85; }
-  100% { opacity: 0; }
+  0% { opacity: 0.9; transform: scale(0.96); }
+  100% { opacity: 0; transform: scale(1.06); }
 }
 
 .milestone-flash {
@@ -268,37 +255,32 @@ canvas#gameCanvas {
   inset: 0;
   pointer-events: none;
   z-index: 50;
-  background: radial-gradient(circle, rgba(255,255,255,0.65) 0%, rgba(244,114,182,0) 70%);
-  animation: milestoneFlash 0.55s ease-out forwards;
+  background: radial-gradient(circle, rgba(255,255,255,0.72) 0%, rgba(244,114,182,0.28) 45%, rgba(244,114,182,0) 75%);
+  animation: milestoneFlash 0.72s ease-out forwards;
 }
 
-/* Transición suave y persistente del fondo */
-#bgDynamic {
-  transition: filter 1.6s ease, transform 1.6s ease;
-  will-change: filter, transform;
+/* Transición suave y progresiva de atmósferas */
+.bg-dynamic.tier-0 {
+  filter: hue-rotate(0deg) saturate(1.08) brightness(1);
 }
-
-#bgDynamic.tier-0 {
-  filter: hue-rotate(0deg) saturate(1.05) brightness(1);
+.bg-dynamic.tier-1 {
+  filter: hue-rotate(-24deg) saturate(1.42) brightness(1.06);
 }
-#bgDynamic.tier-1 {
-  filter: hue-rotate(-28deg) saturate(1.38) brightness(1.04);
+.bg-dynamic.tier-2 {
+  filter: hue-rotate(42deg) saturate(1.62) brightness(0.95);
 }
-#bgDynamic.tier-2 {
-  filter: hue-rotate(48deg) saturate(1.55) brightness(0.92);
+.bg-dynamic.tier-3 {
+  filter: hue-rotate(-48deg) saturate(1.75) brightness(0.52) contrast(1.18);
 }
-#bgDynamic.tier-3 {
-  filter: hue-rotate(-55deg) saturate(1.65) brightness(0.42) contrast(1.22);
-}
-#bgDynamic.tier-mastery {
-  filter: saturate(1.9) brightness(1.08);
+.bg-dynamic.tier-mastery {
+  filter: saturate(1.95) brightness(1.12);
   animation: bgRainbowShift 5.5s linear infinite;
 }
 
 @keyframes bgRainbowShift {
-  0%   { filter: hue-rotate(0deg) saturate(1.85) brightness(1.06); }
-  50%  { filter: hue-rotate(180deg) saturate(2.05) brightness(1.12); }
-  100% { filter: hue-rotate(360deg) saturate(1.85) brightness(1.06); }
+  0%   { filter: hue-rotate(0deg) saturate(1.9) brightness(1.08); }
+  50%  { filter: hue-rotate(180deg) saturate(2.1) brightness(1.14); }
+  100% { filter: hue-rotate(360deg) saturate(1.9) brightness(1.08); }
 }
 
 /* Corazones estilo logo / arcade */
@@ -311,8 +293,8 @@ canvas#gameCanvas {
 }
 
 .heart-slot {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   position: relative;
@@ -328,8 +310,8 @@ canvas#gameCanvas {
 .heart-slot.is-alive svg {
   filter:
     drop-shadow(0 3px 0 #4a044e)
-    drop-shadow(0 0 12px rgba(255, 42, 133, 0.85));
-  animation: heartBeat 1.8s ease-in-out infinite;
+    drop-shadow(0 0 14px rgba(255, 42, 133, 0.92));
+  animation: heartBeat 1.7s ease-in-out infinite;
 }
 
 .heart-slot.is-stone svg {
@@ -341,7 +323,7 @@ canvas#gameCanvas {
 
 @keyframes heartBeat {
   0%, 100% { transform: scale(1); }
-  50%      { transform: scale(1.08); }
+  50%      { transform: scale(1.1); }
 }
 
 @keyframes heartCrack {
@@ -350,38 +332,38 @@ canvas#gameCanvas {
   100% { transform: scale(1) rotate(0deg); }
 }
 
-/* Banner épico rápido sin bloquear el toque */
+/* Banner de estrella grande, legible y sin bloquear toques */
 .rank-banner {
   position: fixed;
-  top: 24%;
+  top: 22%;
   left: 50%;
-  transform: translate(-50%, -50%) translateX(120vw) skewX(-12deg);
+  transform: translate(-50%, -50%) translateX(120vw) skewX(-8deg);
   z-index: 55;
   pointer-events: none;
-  padding: 12px 34px;
-  border-radius: 18px;
-  border: 2.5px solid rgba(255, 255, 255, 0.92);
-  background: linear-gradient(90deg, rgba(88, 28, 135, 0.92), rgba(236, 72, 153, 0.95), rgba(251, 191, 36, 0.92));
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), 0 0 28px rgba(244, 114, 182, 0.85);
+  padding: 18px 42px;
+  border-radius: 24px;
+  border: 3px solid rgba(255, 255, 255, 0.96);
+  background: linear-gradient(90deg, rgba(88, 28, 135, 0.96), rgba(236, 72, 153, 0.97), rgba(251, 191, 36, 0.96));
+  box-shadow: 0 16px 46px rgba(0, 0, 0, 0.55), 0 0 40px rgba(244, 114, 182, 0.95);
   opacity: 0;
   white-space: nowrap;
 }
 
 .rank-banner.is-active {
-  animation: rankSlashInOut 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: rankSlashInOut 2.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .rank-banner.is-mastery {
   background: linear-gradient(90deg, #ff3b6b, #ffbe0b, #00f5d4, #3a86ff, #c77dff);
   background-size: 260% 100%;
-  animation: rankSlashInOut 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards, bannerGradient 1.2s linear infinite;
+  animation: rankSlashInOut 2.45s cubic-bezier(0.16, 1, 0.3, 1) forwards, bannerGradient 1.4s linear infinite;
 }
 
 @keyframes rankSlashInOut {
-  0%   { opacity: 0; transform: translate(-50%, -50%) translateX(115vw) skewX(-14deg) scale(0.85); }
-  18%  { opacity: 1; transform: translate(-50%, -50%) translateX(0) skewX(-10deg) scale(1.06); }
-  72%  { opacity: 1; transform: translate(-50%, -50%) translateX(0) skewX(-8deg) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -50%) translateX(-115vw) skewX(-14deg) scale(0.92); }
+  0%   { opacity: 0; transform: translate(-50%, -50%) translateX(115vw) skewX(-9deg) scale(0.88); }
+  14%  { opacity: 1; transform: translate(-50%, -50%) translateX(0) skewX(-5deg) scale(1.06); }
+  80%  { opacity: 1; transform: translate(-50%, -50%) translateX(0) skewX(-4deg) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) translateX(-115vw) skewX(-9deg) scale(0.94); }
 }
 
 @keyframes bannerGradient {
@@ -391,20 +373,21 @@ canvas#gameCanvas {
 
 .rank-banner__title {
   font-family: 'Titan One', 'Fredoka', sans-serif;
-  font-size: clamp(1.35rem, 5vw, 2.2rem);
-  letter-spacing: 0.06em;
+  font-size: clamp(1.95rem, 7.5vw, 3.35rem);
+  letter-spacing: 0.05em;
   color: #fff;
-  text-shadow: 0 3px 0 #4a044e, 0 0 18px rgba(255, 255, 255, 0.75);
+  text-shadow: 0 4px 0 #4a044e, 0 0 24px rgba(255, 255, 255, 0.9);
 }
 
 .rank-banner__sub {
   text-align: center;
-  font-size: 0.72rem;
+  font-size: 0.85rem;
   font-weight: 900;
   text-transform: uppercase;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.22em;
   color: #fef08a;
-  margin-top: 2px;
+  margin-top: 4px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
 }
 
 /* Estrella arcoíris persistente */
@@ -415,7 +398,7 @@ canvas#gameCanvas {
   background-clip: text;
   color: transparent;
   animation: starRainbow 2.2s linear infinite;
-  filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.9));
+  filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.95));
 }
 
 @keyframes starRainbow {
