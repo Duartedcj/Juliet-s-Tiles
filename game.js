@@ -201,6 +201,7 @@
 
   let lives = MAX_LIVES;
   let invulnTimer = 0;
+  let transitionPauseTimer = 0;
   let score = 0;
   let combo = 0;
   let maxCombo = 0;
@@ -210,6 +211,7 @@
   let speedMultiplier = 1;
   let liveRamp = 1;
   let songTime = 0;
+  let scrollTime = 0;
   let scheduledEndTime = 0;
   let awardsReached = 0;
   let masteryReached = false;
@@ -465,6 +467,7 @@
 
     lives = MAX_LIVES;
     invulnTimer = 0;
+    transitionPauseTimer = 0;
     score = 0;
     combo = 0;
     maxCombo = 0;
@@ -476,6 +479,7 @@
     awardsReached = 0;
     masteryReached = false;
     songTime = 0;
+    scrollTime = 0;
     nextTileId = 1;
     lastFrameTime = performance.now();
 
@@ -648,6 +652,7 @@
 
     const leveledUp = (awardsReached > prevAwards) || (!prevMastery && masteryReached);
     if (leveledUp) {
+      transitionPauseTimer = masteryReached ? 1.4 : 1.15;
       triggerMilestoneFlash();
       updateAtmosphere();
       showRankBanner(
@@ -700,7 +705,7 @@
 
   function getTileBounds(tile) {
     const effectiveSpeed = tile.speed * liveRamp;
-    const bottomY = hitLineY + (songTime - tile.hitTime) * effectiveSpeed;
+    const bottomY = hitLineY + (scrollTime - tile.hitTime) * effectiveSpeed;
     const topY = bottomY - tile.height;
     const x = tile.lane * laneWidth;
     return { x, topY, bottomY, width: laneWidth, height: tile.height };
@@ -711,7 +716,7 @@
     const halfH = Math.max(24, b.height * 0.5);
     const refY = typeof touchY === 'number' ? touchY : hitLineY;
     const normDist = Math.min(1, Math.abs(refY - centerY) / halfH);
-    return 1 - normDist; // 1 = centro del cuadro, 0 = extremo
+    return 1 - normDist;
   }
 
   function evaluateHit(tile, fxX, fxY) {
@@ -799,7 +804,6 @@
     const fxX = typeof touchX === 'number' ? touchX : (lane * laneWidth + laneWidth / 2);
     const fxY = typeof touchY === 'number' ? touchY : hitLineY;
 
-    // Recoger corazón coleccionable grande en cualquier parte del carril
     for (let i = heartPickups.length - 1; i >= 0; i--) {
       const h = heartPickups[i];
       if (h.lane === lane && Math.abs(h.y - fxY) < 120) {
@@ -819,7 +823,6 @@
       }
     }
 
-    // Buscar ficha en el carril que cubra el toque (o la más cercana en pantalla)
     let candidate = null;
     let bestScore = Infinity;
 
@@ -853,6 +856,7 @@
       return;
     }
 
+    if (transitionPauseTimer > 0) return;
     loseLife('Sin vidas', lane, fxX, fxY);
   }
 
@@ -971,8 +975,8 @@
 
     if (gameState !== 'playing') return;
     songTime += dt;
-    lavaPhase += dt * (awardsReached >= 3 ? 2.6 : 1.1);
-    sweepPhase += dt * (0.28 + awardsReached * 0.12);
+    lavaPhase += dt * (awardsReached >= 3 ? 2.2 : 1.0);
+    sweepPhase += dt * (0.28 + awardsReached * 0.10);
     if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
 
     const targetLava = awardsReached >= 3 && !masteryReached ? 1 : 0;
@@ -980,17 +984,27 @@
     lavaBlend += (targetLava - lavaBlend) * Math.min(1, dt * 1.4);
     rainbowBlend += (targetRainbow - rainbowBlend) * Math.min(1, dt * 1.4);
 
-    const starBonus = awardsReached * 0.16 + (masteryReached ? 0.25 : 0);
-    liveRamp = Math.min(2.2, 1 + starBonus + Math.min(0.25, (songTime / 180) * 0.25));
+    // Respiro al subir de estrella: congela cubos y corazones sin cortar el audio
+    if (transitionPauseTimer > 0) {
+      transitionPauseTimer = Math.max(0, transitionPauseTimer - dt);
+      updateHUD();
+      return;
+    }
 
-    if (songTime >= nextHeartSpawnTime) {
+    scrollTime += dt;
+
+    // Escalada de dificultad suavizada
+    const starBonus = awardsReached * 0.08 + (masteryReached ? 0.12 : 0);
+    liveRamp = Math.min(1.65, 1 + starBonus + Math.min(0.14, (songTime / 180) * 0.14));
+
+    if (scrollTime >= nextHeartSpawnTime) {
       heartPickups.push({
         lane: Math.floor(Math.random() * LANE_COUNT),
         y: -80,
         speed: (currentSong ? currentSong.baseSpeed : 340) * liveRamp * 0.85,
         phase: Math.random() * Math.PI * 2
       });
-      nextHeartSpawnTime = songTime + 14 + Math.random() * 12;
+      nextHeartSpawnTime = scrollTime + 14 + Math.random() * 12;
     }
 
     for (let i = heartPickups.length - 1; i >= 0; i--) {
@@ -1008,9 +1022,9 @@
       }
     }
 
-    if (songTime > scheduledEndTime - 2.6) {
+    if (scrollTime > scheduledEndTime - 2.6) {
       lap++;
-      speedMultiplier = Math.min(2.25, 1 + (lap - 1) * 0.22);
+      speedMultiplier = Math.min(1.6, 1 + (lap - 1) * 0.10);
       appendSongLap(scheduledEndTime, speedMultiplier);
     }
 
@@ -1192,7 +1206,6 @@
       ctx.restore();
     }
 
-    // Estética original de tus cuadros (sin franjas extra que alteren su aspecto)
     const lanePalettes = [
       { top: '#6d28d9', mid: '#a855f7', bot: '#ec4899', pill: 'rgba(244, 114, 182, 0.42)', rim: '#3b0764' },
       { top: '#581c87', mid: '#9333ea', bot: '#f43f5e', pill: 'rgba(232, 121, 249, 0.42)', rim: '#4a044e' },
@@ -1290,7 +1303,6 @@
       ctx.restore();
     }
 
-    // Corazones coleccionables grandes tipo ficha
     for (let i = 0; i < heartPickups.length; i++) {
       const h = heartPickups[i];
       const cx = h.lane * laneWidth + laneWidth / 2;
