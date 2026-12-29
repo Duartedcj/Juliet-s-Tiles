@@ -66,7 +66,6 @@
     currentSrc: '',
     isPausedByUser: false,
     pausedAt: 0,
-    onEndedCallback: null,
     play(src, startSec) {
       if (!src) return;
       this.isPausedByUser = false;
@@ -210,13 +209,14 @@
   let maxCombo = 0;
   let totalHits = 0;
   let totalMisses = 0;
+  let lap = 1;
+  let speedMultiplier = 1;
   let liveRamp = 1;
   let songTime = 0;
   let scrollTime = 0;
   let scheduledEndTime = 0;
   let awardsReached = 0;
   let masteryReached = false;
-  let announcedMilestone = 0;
   let isBlocksFrozen = false;
   let nextTileId = 1;
   let lastFrameTime = performance.now();
@@ -415,44 +415,39 @@
 
   window.addEventListener('resize', resizeCanvas);
 
-  function buildSongTilesForDuration(targetDurationSec) {
+  function appendSongLap(startTime, speedScale) {
     if (!currentSong) return;
     const secPerBeat = 60 / currentSong.bpm;
-    const speed = currentSong.baseSpeed;
-    let t = 0.95;
-    let loopCount = 0;
+    let t = startTime;
+    const speed = currentSong.baseSpeed * speedScale;
 
-    while (t < targetDurationSec && loopCount < 60) {
-      loopCount++;
-      for (let i = 0; i < currentSong.notes.length; i++) {
-        const n = currentSong.notes[i];
-        const noteName = n[0];
-        const beats = n[1];
-        const lane = n[2];
-        const isHold = Boolean(n[3]);
-        const durationSec = beats * secPerBeat;
-        const tileHeight = isHold
-          ? Math.max(150, durationSec * speed * 0.92)
-          : Math.max(116, Math.min(156, height * 0.20));
+    currentSong.notes.forEach(function (n) {
+      const noteName = n[0];
+      const beats = n[1];
+      const lane = n[2];
+      const isHold = Boolean(n[3]);
+      const durationSec = beats * secPerBeat;
+      const tileHeight = isHold
+        ? Math.max(150, durationSec * speed * 0.92)
+        : Math.max(116, Math.min(156, height * 0.20));
 
-        tiles.push({
-          id: nextTileId++,
-          lane: lane,
-          noteName: noteName,
-          hitTime: t,
-          durationSec: durationSec,
-          isHold: isHold,
-          height: tileHeight,
-          speed: speed,
-          state: 'pending',
-          holdProgress: 0,
-          holdStartRatio: 0,
-          holdEndRatio: 0
-        });
-        t += durationSec;
-        if (t >= targetDurationSec) break;
-      }
-    }
+      tiles.push({
+        id: nextTileId++,
+        lane: lane,
+        noteName: noteName,
+        hitTime: t,
+        durationSec: durationSec,
+        isHold: isHold,
+        height: tileHeight,
+        speed: speed,
+        state: 'pending',
+        holdProgress: 0,
+        holdStartRatio: 0,
+        holdEndRatio: 0
+      });
+      t += durationSec;
+    });
+
     scheduledEndTime = t;
   }
 
@@ -488,33 +483,22 @@
     maxCombo = 0;
     totalHits = 0;
     totalMisses = 0;
+    lap = 1;
+    speedMultiplier = 1;
     liveRamp = 1;
     awardsReached = 0;
     masteryReached = false;
-    announcedMilestone = 0;
     isBlocksFrozen = false;
     songTime = 0;
     scrollTime = 0;
-    scheduledEndTime = 180;
     nextTileId = 1;
     lastFrameTime = performance.now();
 
-    buildSongTilesForDuration(180);
+    appendSongLap(0.95, speedMultiplier);
 
     bgm.stop();
     if (currentSong.audioSrc) {
       bgm.play(currentSong.audioSrc, 0);
-      const onMeta = function () {
-        const dur = bgm.audio.duration;
-        if (isFinite(dur) && dur > 10) {
-          scheduledEndTime = dur;
-          tiles = [];
-          nextTileId = 1;
-          buildSongTilesForDuration(Math.max(15, dur - 1.5));
-        }
-      };
-      if (bgm.audio.readyState >= 1) onMeta();
-      else bgm.audio.addEventListener('loadedmetadata', onMeta, { once: true });
     }
 
     gameState = 'playing';
@@ -613,7 +597,7 @@
 
   function updateAtmosphere() {
     if (!bgDynamic) return;
-    bgDynamic.style.filter = masteryReached ? 'saturate(1.75) brightness(1.16) hue-rotate(25deg)' : '';
+    bgDynamic.style.filter = masteryReached ? 'saturate(1.75) brightness(1.16)' : '';
     bgDynamic.classList.remove('tier-0', 'tier-1', 'tier-2', 'tier-3', 'tier-mastery');
     if (masteryReached) bgDynamic.classList.add('tier-mastery');
     else bgDynamic.classList.add('tier-' + Math.max(0, Math.min(3, awardsReached)));
@@ -667,51 +651,6 @@
     }
   }
 
-  function checkMilestoneFreezeWindow() {
-    const nextMilestone = Math.max(1, Math.floor(songTime / STAR_INTERVAL_SEC) + 1);
-    const milestoneSec = nextMilestone * STAR_INTERVAL_SEC;
-    const prevMilestoneSec = (nextMilestone - 1) * STAR_INTERVAL_SEC;
-
-    const nearNext = (milestoneSec - songTime) <= FREEZE_BEFORE_SEC && (milestoneSec - songTime) > 0;
-    const inAfterWindow = prevMilestoneSec > 0 && (songTime - prevMilestoneSec) <= FREEZE_AFTER_SEC;
-
-    isBlocksFrozen = nearNext || inAfterWindow;
-
-    if (songTime >= milestoneSec && announcedMilestone < nextMilestone) {
-      announcedMilestone = nextMilestone;
-      const prevAwards = awardsReached;
-      const prevMastery = masteryReached;
-
-      if (nextMilestone >= 4) {
-        awardsReached = 3;
-        masteryReached = true;
-      } else {
-        awardsReached = Math.max(0, Math.min(3, nextMilestone));
-      }
-
-      const leveledUp = (awardsReached > prevAwards) || (!prevMastery && masteryReached);
-      if (leveledUp) {
-        triggerMilestoneFlash();
-        updateAtmosphere();
-        showRankBanner(
-          masteryReached ? '✦ MAESTRÍA ÉPICA ✦' : ('★ ' + awardsReached + (awardsReached === 1 ? ' ESTRELLA' : ' ESTRELLAS') + ' ★'),
-          masteryReached ? 'ARCOÍRIS Y ESTRELLAS DESATADAS' : (awardsReached === 3 ? 'NÚCLEO DE LAVA' : 'VELOCIDAD EN AUMENTO'),
-          masteryReached
-        );
-        spawnEnergyRing(width / 2, height * 0.45, masteryReached ? '#ffffff' : '#fde047');
-        if (masteryReached) {
-          spawnStarFlare(true);
-        } else if (awardsReached === 3) {
-          spawnLightningBolt();
-          spawnLightningBolt();
-        }
-      }
-      if (hudAwards) {
-        hudAwards.innerHTML = renderAwardsHTML(awardsReached, 'text-base', leveledUp, masteryReached);
-      }
-    }
-  }
-
   function updateHUD() {
     if (scoreText) scoreText.textContent = String(score);
     const mult = combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
@@ -727,8 +666,37 @@
     const cycleProgress = (songTime % STAR_INTERVAL_SEC) / STAR_INTERVAL_SEC;
     if (progressFill) progressFill.style.width = Math.round(cycleProgress * 100) + '%';
 
-    if (hudAwards && hudAwards.childElementCount === 0) {
-      hudAwards.innerHTML = renderAwardsHTML(awardsReached, 'text-base', false, masteryReached);
+    const prevAwards = awardsReached;
+    const prevMastery = masteryReached;
+
+    const earnedStars = Math.floor(songTime / STAR_INTERVAL_SEC);
+    if (earnedStars >= 4) {
+      awardsReached = 3;
+      masteryReached = true;
+    } else {
+      awardsReached = Math.max(0, Math.min(3, earnedStars));
+    }
+
+    const leveledUp = (awardsReached > prevAwards) || (!prevMastery && masteryReached);
+    if (leveledUp) {
+      triggerMilestoneFlash();
+      updateAtmosphere();
+      showRankBanner(
+        masteryReached ? '✦ MAESTRÍA ÉPICA ✦' : ('★ ' + awardsReached + (awardsReached === 1 ? ' ESTRELLA' : ' ESTRELLAS') + ' ★'),
+        masteryReached ? 'ARCOÍRIS Y ESTRELLAS DESATADAS' : (awardsReached === 3 ? 'NÚCLEO DE LAVA' : 'VELOCIDAD EN AUMENTO'),
+        masteryReached
+      );
+      spawnEnergyRing(width / 2, height * 0.45, masteryReached ? '#ffffff' : '#fde047');
+      if (masteryReached) {
+        spawnStarFlare(true);
+      } else if (awardsReached === 3) {
+        spawnLightningBolt();
+        spawnLightningBolt();
+      }
+    }
+
+    if (hudAwards && (awardsReached !== prevAwards || masteryReached !== prevMastery || hudAwards.childElementCount === 0)) {
+      hudAwards.innerHTML = renderAwardsHTML(awardsReached, 'text-base', leveledUp, masteryReached);
     }
   }
 
@@ -1041,24 +1009,25 @@
     }
 
     if (gameState !== 'playing') return;
-
-    // Sincronizar tiempo con el audio cuando esté disponible
-    if (currentSong && currentSong.audioSrc && bgm.audio.readyState >= 1 && !bgm.audio.paused && isFinite(bgm.audio.currentTime)) {
-      songTime = Math.max(songTime, bgm.audio.currentTime);
-    } else {
-      songTime += dt;
-    }
-
+    songTime += dt;
     lavaPhase += dt * (masteryReached ? 3.2 : (awardsReached >= 3 ? 2.2 : 1.0));
     sweepPhase += dt * (0.28 + awardsReached * 0.10);
     if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
 
     const targetLava = awardsReached >= 3 && !masteryReached ? 1 : 0;
     const targetRainbow = masteryReached ? 1 : 0;
-    lavaBlend += (targetLava - lavaBlend) * Math.min(1, dt * 1.8);
-    rainbowBlend += (targetRainbow - rainbowBlend) * Math.min(1, dt * 2.2);
+    lavaBlend += (targetLava - lavaBlend) * Math.min(1, dt * 1.4);
+    rainbowBlend += (targetRainbow - rainbowBlend) * Math.min(1, dt * 1.8);
 
-    checkMilestoneFreezeWindow();
+    updateHUD();
+
+    // Ventana de congelación de bloques: 2s antes y 2s después de cada hito de 40s
+    const nextMilestone = Math.max(1, Math.floor(songTime / STAR_INTERVAL_SEC) + 1);
+    const milestoneSec = nextMilestone * STAR_INTERVAL_SEC;
+    const prevMilestoneSec = (nextMilestone - 1) * STAR_INTERVAL_SEC;
+    const nearNext = (milestoneSec - songTime) <= FREEZE_BEFORE_SEC && (milestoneSec - songTime) > 0;
+    const inAfterWindow = prevMilestoneSec > 0 && (songTime - prevMilestoneSec) <= FREEZE_AFTER_SEC;
+    isBlocksFrozen = nearNext || inAfterWindow;
 
     if (masteryReached) {
       flareTimer -= dt;
@@ -1074,16 +1043,7 @@
       }
     }
 
-    // Si la canción no trae audio o ya superó su duración programada, cerrar partida
-    if ((!currentSong || !currentSong.audioSrc) && songTime >= scheduledEndTime) {
-      triggerGameOver('¡Canción completada!');
-      return;
-    }
-
-    if (isBlocksFrozen) {
-      updateHUD();
-      return;
-    }
+    if (isBlocksFrozen) return;
 
     scrollTime += dt;
 
@@ -1107,7 +1067,17 @@
       if (h.y > height + 110) heartPickups.splice(i, 1);
     }
 
-    let pendingLeft = 0;
+    if (scrollTime > scheduledEndTime - 2.6 && (!currentSong.audioSrc || bgm.audio.ended)) {
+      triggerGameOver('¡Canción completada!');
+      return;
+    }
+
+    if (scrollTime > scheduledEndTime - 2.6 && !currentSong.audioSrc) {
+      lap++;
+      speedMultiplier = Math.min(1.6, 1 + (lap - 1) * 0.10);
+      appendSongLap(scheduledEndTime, speedMultiplier);
+    }
+
     for (let i = tiles.length - 1; i >= 0; i--) {
       const t = tiles[i];
       const b = getTileBounds(t);
@@ -1127,16 +1097,8 @@
         if (gameState === 'gameover') return;
       }
 
-      if (t.state === 'pending' || t.state === 'holding') pendingLeft++;
       if (b.topY > height + 180) tiles.splice(i, 1);
     }
-
-    if (songTime >= scheduledEndTime - 0.5 && pendingLeft === 0 && (!currentSong.audioSrc || bgm.audio.ended)) {
-      triggerGameOver('¡Canción completada!');
-      return;
-    }
-
-    updateHUD();
   }
 
   function drawRoundedRect(x, y, w, h, r) {
@@ -1265,7 +1227,6 @@
       }
     }
 
-    // Destellos de luz muy fuertes en forma de estrellas (Maestría Épica)
     for (let i = 0; i < starFlares.length; i++) {
       const sf = starFlares[i];
       const alpha = Math.max(0, sf.life / sf.maxLife);
@@ -1284,7 +1245,6 @@
       ctx.restore();
     }
 
-    // Rayos solo antes de Maestría Épica
     if (!masteryReached) {
       for (let i = 0; i < bolts.length; i++) {
         const b = bolts[i];
