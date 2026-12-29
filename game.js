@@ -61,7 +61,6 @@
     }
   };
 
-  // BGM blindado: pausa y reanuda exactamente en currentTime sin reiniciar
   const bgm = {
     audio: new Audio(),
     currentSrc: '',
@@ -123,7 +122,7 @@
   const DEFAULT_SONGS = [];
   let SONGS = [];
 
-  const STAR_INTERVAL_SEC = 40; // Cada 40s una estrella; 160s = Maestría Épica
+  const STAR_INTERVAL_SEC = 40;
   const MAX_LIVES = 3;
 
   const canvas = document.getElementById('gameCanvas');
@@ -183,13 +182,17 @@
   let currentSong = null;
   let tiles = [];
   let heartPickups = [];
-  let nextHeartSpawnTime = 14;
+  let nextHeartSpawnTime = 12;
   let particles = [];
   let energyRings = [];
   let floatingTexts = [];
   let bolts = [];
   let boltTimer = 0;
   let lavaPhase = 0;
+  let sweepPhase = 0;
+  let lavaBlend = 0;
+  let rainbowBlend = 0;
+  let ambientMotes = [];
   let laneFlash = [0, 0, 0, 0];
   let laneError = null;
 
@@ -213,6 +216,20 @@
   let nextTileId = 1;
   let lastFrameTime = performance.now();
   let bannerTimeout = null;
+
+  function initAmbientMotes() {
+    ambientMotes = [];
+    for (let i = 0; i < 28; i++) {
+      ambientMotes.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1.5 + Math.random() * 3.5,
+        vy: 0.04 + Math.random() * 0.12,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+  initAmbientMotes();
 
   function getBestData(songId) {
     try {
@@ -301,14 +318,14 @@
     if (bannerTimeout) clearTimeout(bannerTimeout);
     bannerTimeout = setTimeout(function () {
       rankBanner.classList.remove('is-active', 'is-mastery');
-    }, isMastery ? 1400 : 1200);
+    }, isMastery ? 2450 : 2200);
   }
 
   function triggerMilestoneFlash() {
     const flash = document.createElement('div');
     flash.className = 'milestone-flash';
     document.body.appendChild(flash);
-    setTimeout(function () { flash.remove(); }, 600);
+    setTimeout(function () { flash.remove(); }, 650);
   }
 
   function renderSongIconHTML(song) {
@@ -400,8 +417,8 @@
       const isHold = Boolean(n[3]);
       const durationSec = beats * secPerBeat;
       const tileHeight = isHold
-        ? Math.max(135, durationSec * speed * 0.9)
-        : Math.max(110, Math.min(150, height * 0.19));
+        ? Math.max(150, durationSec * speed * 0.92)
+        : Math.max(116, Math.min(156, height * 0.20));
 
       tiles.push({
         id: nextTileId++,
@@ -413,7 +430,10 @@
         height: tileHeight,
         speed: speed,
         state: 'pending',
-        holdProgress: 0
+        holdProgress: 0,
+        holdStartRatio: 0,
+        holdEndRatio: 0,
+        holdScoreAcc: 0
       });
       t += durationSec;
     });
@@ -429,13 +449,16 @@
     currentSong = SONGS[selectedSongIndex] || SONGS[0];
     tiles = [];
     heartPickups = [];
-    nextHeartSpawnTime = 14;
+    nextHeartSpawnTime = 12;
     particles = [];
     energyRings = [];
     floatingTexts = [];
     bolts = [];
     boltTimer = 0;
     lavaPhase = 0;
+    sweepPhase = 0;
+    lavaBlend = 0;
+    rainbowBlend = 0;
     laneFlash = [0, 0, 0, 0];
     laneError = null;
     activePointers.clear();
@@ -564,21 +587,33 @@
   }
 
   function spawnLightningBolt(epic) {
-    const startX = Math.random() * width;
+    const startX = width * (0.12 + Math.random() * 0.76);
     const segments = [];
+    const branches = [];
     let x = startX;
     let y = 0;
-    const steps = epic ? 10 : 7;
+    const steps = epic ? 11 : 8;
     for (let i = 0; i < steps; i++) {
       y += height / steps;
-      x += (Math.random() - 0.5) * (epic ? 95 : 65);
-      segments.push({ x: Math.max(8, Math.min(width - 8, x)), y: y });
+      x += (Math.random() - 0.5) * (epic ? 120 : 88);
+      const clampedX = Math.max(10, Math.min(width - 10, x));
+      segments.push({ x: clampedX, y: y });
+      if (Math.random() < (epic ? 0.55 : 0.35)) {
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        branches.push({
+          x0: clampedX,
+          y0: y,
+          x1: Math.max(6, Math.min(width - 6, clampedX + dir * (40 + Math.random() * 55))),
+          y1: Math.min(height, y + 35 + Math.random() * 55)
+        });
+      }
     }
     bolts.push({
       startX: startX,
       segments: segments,
-      life: epic ? 0.34 : 0.22,
-      maxLife: epic ? 0.34 : 0.22,
+      branches: branches,
+      life: epic ? 0.52 : 0.38,
+      maxLife: epic ? 0.52 : 0.38,
       epic: Boolean(epic)
     });
   }
@@ -619,15 +654,9 @@
         masteryReached
       );
       spawnEnergyRing(width / 2, height * 0.45, masteryReached ? '#ffffff' : '#fde047');
-      spawnFloatingText(
-        width / 2,
-        height * 0.38,
-        masteryReached ? '¡MAESTRÍA ÉPICA!' : ('¡' + awardsReached + '★!'),
-        masteryReached ? '#f472b6' : '#fde047'
-      );
       if (masteryReached || awardsReached === 3) {
         spawnLightningBolt(masteryReached);
-        if (masteryReached) spawnLightningBolt(true);
+        spawnLightningBolt(true);
       }
     }
 
@@ -637,7 +666,7 @@
   }
 
   function spawnEnergyRing(x, y, color) {
-    energyRings.push({ x, y, radius: 10, maxRadius: 96, alpha: 0.95, color, life: 0.42 });
+    energyRings.push({ x, y, radius: 12, maxRadius: 112, alpha: 0.98, color, life: 0.46 });
   }
 
   function spawnParticles(x, y, color, count) {
@@ -647,24 +676,24 @@
       : [color, '#ffffff', '#f472b6', '#ec4899', '#d946ef'];
     for (let i = 0; i < total; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const spd = 85 + Math.random() * 220;
+      const spd = 95 + Math.random() * 240;
       const shapeRoll = Math.random();
       particles.push({
         x, y,
         vx: Math.cos(angle) * spd,
-        vy: Math.sin(angle) * spd - 45,
-        size: 3 + Math.random() * 4.5,
+        vy: Math.sin(angle) * spd - 50,
+        size: 3.5 + Math.random() * 4.5,
         alpha: 1,
         color: palette[Math.floor(Math.random() * palette.length)],
         shape: shapeRoll < 0.4 ? 'star' : (shapeRoll < 0.72 ? 'diamond' : 'orb'),
-        life: 0.38 + Math.random() * 0.28,
-        maxLife: 0.62
+        life: 0.42 + Math.random() * 0.28,
+        maxLife: 0.68
       });
     }
   }
 
   function spawnFloatingText(x, y, text, color) {
-    floatingTexts.push({ x, y, text, color, alpha: 1, life: 0.55 });
+    floatingTexts.push({ x, y, text, color, alpha: 1, life: 0.72 });
   }
 
   function getTileBounds(tile) {
@@ -675,30 +704,85 @@
     return { x, topY, bottomY, width: laneWidth, height: tile.height };
   }
 
+  function computeCenterPrecision(tile, b) {
+    const centerY = (b.topY + b.bottomY) * 0.5;
+    const halfH = Math.max(30, b.height * 0.5);
+    const normDist = Math.min(1, Math.abs(centerY - hitLineY) / halfH);
+    return 1 - normDist; // 1 = centro exacto, 0 = extremo
+  }
+
   function evaluateHit(tile) {
     const b = getTileBounds(tile);
-    const dist = Math.abs(b.bottomY - hitLineY);
     const mult = combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
+    const cx = tile.lane * laneWidth + laneWidth / 2;
+    const cy = Math.min(height - 90, Math.max(120, hitLineY - 12));
 
-    let label = '¡Perfecto!';
-    let color = '#f472b6';
-    let pts = 3;
+    if (tile.isHold) {
+      const startPrec = computeCenterPrecision(tile, b);
+      tile.holdStartRatio = startPrec;
+      combo++;
+      if (combo > maxCombo) maxCombo = combo;
+      totalHits++;
+      const basePts = startPrec >= 0.72 ? 6 : (startPrec >= 0.4 ? 4 : 2);
+      score += basePts * mult;
+      spawnEnergyRing(cx, cy, startPrec >= 0.72 ? '#fde047' : '#f472b6');
+      spawnParticles(cx, cy, '#ffffff', 16);
+      spawnFloatingText(cx, cy - 30, startPrec >= 0.72 ? '¡CENTRO x2!' : '¡SOSTÉN!', '#fde047');
+      updateHUD();
+      return;
+    }
 
-    if (dist < 60) { label = '¡Perfecto!'; color = '#f472b6'; pts = 3; }
-    else if (dist < 125) { label = '¡Genial!'; color = '#e879f9'; pts = 2; }
-    else { label = '¡Bien!'; color = '#ec4899'; pts = 1; }
+    const prec = computeCenterPrecision(tile, b);
+    let label = '¡Bien!';
+    let color = '#ec4899';
+    let pts = 2;
+    let boostMult = 1;
+
+    if (prec >= 0.68) {
+      label = '¡Excelente! x2';
+      color = '#fde047';
+      pts = 4;
+      boostMult = 2;
+    } else if (prec >= 0.36) {
+      label = '¡Genial!';
+      color = '#e879f9';
+      pts = 3;
+    }
 
     combo++;
     if (combo > maxCombo) maxCombo = combo;
     totalHits++;
-    score += pts * mult;
+    score += pts * mult * boostMult;
 
-    const cx = tile.lane * laneWidth + laneWidth / 2;
-    const cy = Math.min(height - 90, Math.max(120, b.bottomY - 24));
     spawnEnergyRing(cx, cy, color);
     spawnEnergyRing(cx, cy, '#ffffff');
-    spawnParticles(cx, cy, color, tile.isHold ? 18 : 14);
-    spawnFloatingText(cx, cy - 28, label, color);
+    spawnParticles(cx, cy, color, boostMult === 2 ? 24 : 14);
+    spawnFloatingText(cx, cy - 30, label, color);
+    updateHUD();
+  }
+
+  function finalizeHold(tile, completedFull) {
+    if (!tile || tile.state !== 'holding') return;
+    tile.state = 'hit';
+    const mult = combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
+    const b = getTileBounds(tile);
+    const endPrec = computeCenterPrecision(tile, b);
+    tile.holdEndRatio = endPrec;
+    const avgPrec = (tile.holdStartRatio + endPrec) * 0.5;
+    const cx = tile.lane * laneWidth + laneWidth / 2;
+
+    if (completedFull && avgPrec >= 0.65) {
+      score += 10 * mult * 2;
+      spawnFloatingText(cx, hitLineY - 58, '¡LARGO EXCELENTE! x2', '#fde047');
+      spawnParticles(cx, hitLineY - 20, '#fde047', 22);
+    } else if (completedFull || avgPrec >= 0.38) {
+      score += 6 * mult;
+      spawnFloatingText(cx, hitLineY - 52, '¡Buen cierre!', '#f472b6');
+      spawnParticles(cx, hitLineY - 20, '#f472b6', 14);
+    } else {
+      score += 2 * mult;
+      spawnFloatingText(cx, hitLineY - 46, '¡Bien!', '#e879f9');
+    }
     updateHUD();
   }
 
@@ -707,22 +791,22 @@
     if (synth.ensureContext) synth.ensureContext();
     laneFlash[lane] = 1;
 
-    // Recoger corazón coleccionable si está cerca de la línea de golpe
+    // Recoger corazón coleccionable grande
     for (let i = heartPickups.length - 1; i >= 0; i--) {
       const h = heartPickups[i];
-      if (h.lane === lane && Math.abs(h.y - hitLineY) < 95) {
+      if (h.lane === lane && Math.abs(h.y - hitLineY) < 115) {
         const cx = lane * laneWidth + laneWidth / 2;
         if (lives < MAX_LIVES) {
           lives++;
           renderLivesHUD();
-          spawnFloatingText(cx, hitLineY - 40, '+1 VIDA ♥', '#ff85b3');
+          spawnFloatingText(cx, hitLineY - 44, '+1 VIDA ♥', '#ff85b3');
         } else {
           score += 1000;
           updateHUD();
-          spawnFloatingText(cx, hitLineY - 40, '+1000 PTS!', '#fde047');
+          spawnFloatingText(cx, hitLineY - 44, '+1000 PTS!', '#fde047');
         }
         spawnEnergyRing(cx, hitLineY, '#ff4d8d');
-        spawnParticles(cx, hitLineY, '#ff4d8d', 20);
+        spawnParticles(cx, hitLineY, '#ff4d8d', 26);
         heartPickups.splice(i, 1);
         return;
       }
@@ -759,7 +843,9 @@
 
   function handleLaneRelease(sourceId, lane, isPointer) {
     const entry = isPointer ? activePointers.get(sourceId) : activeKeys.get(lane);
-    if (entry && entry.tile && entry.tile.state === 'holding') entry.tile.state = 'hit';
+    if (entry && entry.tile && entry.tile.state === 'holding') {
+      finalizeHold(entry.tile, entry.tile.holdProgress >= 0.88);
+    }
     if (isPointer) activePointers.delete(sourceId);
     else activeKeys.delete(lane);
   }
@@ -830,6 +916,13 @@
       if (laneError.timer <= 0) laneError = null;
     }
 
+    for (let i = 0; i < ambientMotes.length; i++) {
+      const m = ambientMotes[i];
+      m.y -= m.vy * dt * (awardsReached >= 3 ? 1.8 : 1);
+      m.phase += dt * 3;
+      if (m.y < -0.05) { m.y = 1.05; m.x = Math.random(); }
+    }
+
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt;
@@ -840,13 +933,13 @@
     for (let i = energyRings.length - 1; i >= 0; i--) {
       const r = energyRings[i];
       r.radius += (r.maxRadius - r.radius) * Math.min(1, dt * 11);
-      r.life -= dt; r.alpha = Math.max(0, r.life / 0.42);
+      r.life -= dt; r.alpha = Math.max(0, r.life / 0.46);
       if (r.life <= 0) energyRings.splice(i, 1);
     }
 
     for (let i = floatingTexts.length - 1; i >= 0; i--) {
       const ft = floatingTexts[i];
-      ft.y -= 55 * dt; ft.life -= dt; ft.alpha = Math.max(0, ft.life / 0.52);
+      ft.y -= 58 * dt; ft.life -= dt; ft.alpha = Math.max(0, ft.life / 0.72);
       if (ft.life <= 0) floatingTexts.splice(i, 1);
     }
 
@@ -857,35 +950,40 @@
 
     if (gameState !== 'playing') return;
     songTime += dt;
-    lavaPhase += dt * (awardsReached >= 3 ? 2.4 : 1.0);
+    lavaPhase += dt * (awardsReached >= 3 ? 2.6 : 1.1);
+    sweepPhase += dt * (0.28 + awardsReached * 0.12);
     if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+
+    const targetLava = awardsReached >= 3 && !masteryReached ? 1 : 0;
+    const targetRainbow = masteryReached ? 1 : 0;
+    lavaBlend += (targetLava - lavaBlend) * Math.min(1, dt * 1.4);
+    rainbowBlend += (targetRainbow - rainbowBlend) * Math.min(1, dt * 1.4);
 
     const starBonus = awardsReached * 0.16 + (masteryReached ? 0.25 : 0);
     liveRamp = Math.min(2.2, 1 + starBonus + Math.min(0.25, (songTime / 180) * 0.25));
 
-    // Corazones coleccionables eventuales
     if (songTime >= nextHeartSpawnTime) {
       heartPickups.push({
         lane: Math.floor(Math.random() * LANE_COUNT),
-        y: -48,
+        y: -80,
         speed: (currentSong ? currentSong.baseSpeed : 340) * liveRamp * 0.85,
         phase: Math.random() * Math.PI * 2
       });
-      nextHeartSpawnTime = songTime + 16 + Math.random() * 14;
+      nextHeartSpawnTime = songTime + 14 + Math.random() * 12;
     }
 
     for (let i = heartPickups.length - 1; i >= 0; i--) {
       const h = heartPickups[i];
       h.y += h.speed * dt;
-      h.phase += dt * 6;
-      if (h.y > height + 70) heartPickups.splice(i, 1);
+      h.phase += dt * 5.5;
+      if (h.y > height + 110) heartPickups.splice(i, 1);
     }
 
     if (awardsReached >= 3 || masteryReached) {
       boltTimer -= dt;
       if (boltTimer <= 0) {
         spawnLightningBolt(masteryReached);
-        boltTimer = masteryReached ? (0.85 + Math.random() * 0.85) : (1.9 + Math.random() * 1.5);
+        boltTimer = masteryReached ? (0.7 + Math.random() * 0.7) : (1.4 + Math.random() * 1.2);
       }
     }
 
@@ -905,7 +1003,7 @@
           score += 1;
           spawnParticles(t.lane * laneWidth + laneWidth / 2, hitLineY - 10, '#f472b6', 1);
         }
-        if (t.holdProgress >= 1) t.state = 'hit';
+        if (t.holdProgress >= 1) finalizeHold(t, true);
       }
 
       if (t.state === 'pending' && b.topY > height + 6) {
@@ -946,34 +1044,64 @@
     ctx.closePath();
   }
 
+  function drawHeartShape(cx, cy, size) {
+    const s = size * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + s * 0.88);
+    ctx.bezierCurveTo(cx - s * 1.45, cy + s * 0.15, cx - s * 1.25, cy - s * 1.05, cx, cy - s * 0.35);
+    ctx.bezierCurveTo(cx + s * 1.25, cy - s * 1.05, cx + s * 1.45, cy + s * 0.15, cx, cy + s * 0.88);
+    ctx.closePath();
+  }
+
   function render() {
     if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
 
-    if (masteryReached) {
+    if (rainbowBlend > 0.01) {
       const grad = ctx.createLinearGradient(0, 0, width, height);
-      const shift = (lavaPhase * 0.15) % 1;
-      grad.addColorStop(0, 'hsla(' + ((shift * 360) % 360) + ', 95%, 55%, 0.22)');
-      grad.addColorStop(0.5, 'hsla(' + ((shift * 360 + 120) % 360) + ', 95%, 55%, 0.16)');
-      grad.addColorStop(1, 'hsla(' + ((shift * 360 + 240) % 360) + ', 95%, 55%, 0.24)');
+      const shift = (lavaPhase * 0.18) % 1;
+      grad.addColorStop(0, 'hsla(' + ((shift * 360) % 360) + ', 95%, 56%, ' + (0.28 * rainbowBlend) + ')');
+      grad.addColorStop(0.5, 'hsla(' + ((shift * 360 + 120) % 360) + ', 95%, 56%, ' + (0.20 * rainbowBlend) + ')');
+      grad.addColorStop(1, 'hsla(' + ((shift * 360 + 240) % 360) + ', 95%, 56%, ' + (0.30 * rainbowBlend) + ')');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, width, height);
-    } else if (awardsReached >= 3) {
+    }
+
+    if (lavaBlend > 0.01) {
       const darkGrad = ctx.createLinearGradient(0, 0, 0, height);
-      darkGrad.addColorStop(0, 'rgba(9, 6, 16, 0.74)');
-      darkGrad.addColorStop(0.65, 'rgba(38, 9, 14, 0.80)');
-      darkGrad.addColorStop(1, 'rgba(124, 22, 12, 0.90)');
+      darkGrad.addColorStop(0, 'rgba(9, 6, 16, ' + (0.76 * lavaBlend) + ')');
+      darkGrad.addColorStop(0.62, 'rgba(46, 10, 14, ' + (0.82 * lavaBlend) + ')');
+      darkGrad.addColorStop(1, 'rgba(138, 24, 12, ' + (0.92 * lavaBlend) + ')');
       ctx.fillStyle = darkGrad;
       ctx.fillRect(0, 0, width, height);
 
-      const pulse = 0.5 + 0.5 * Math.sin(lavaPhase * 2.2);
-      const lavaH = 88 + pulse * 24;
+      const pulse = 0.5 + 0.5 * Math.sin(lavaPhase * 2.4);
+      const lavaH = (98 + pulse * 28) * lavaBlend;
       const lavaGrad = ctx.createLinearGradient(0, height - lavaH, 0, height);
       lavaGrad.addColorStop(0, 'rgba(255, 85, 0, 0)');
-      lavaGrad.addColorStop(0.45, 'rgba(255, 69, 0, 0.58)');
-      lavaGrad.addColorStop(1, 'rgba(255, 210, 63, 0.85)');
+      lavaGrad.addColorStop(0.45, 'rgba(255, 69, 0, ' + (0.64 * lavaBlend) + ')');
+      lavaGrad.addColorStop(1, 'rgba(255, 220, 75, ' + (0.92 * lavaBlend) + ')');
       ctx.fillStyle = lavaGrad;
       ctx.fillRect(0, height - lavaH, width, lavaH);
+    }
+
+    // Haz de luz diagonal vivo que cruza el tablero
+    const sweepX = ((sweepPhase % 1.4) - 0.2) * width;
+    const sweepGrad = ctx.createLinearGradient(sweepX - 90, 0, sweepX + 90, height);
+    sweepGrad.addColorStop(0, 'rgba(255,255,255,0)');
+    sweepGrad.addColorStop(0.5, 'rgba(255,255,255,' + (0.09 + awardsReached * 0.03) + ')');
+    sweepGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sweepGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Motas brillantes flotantes
+    for (let i = 0; i < ambientMotes.length; i++) {
+      const m = ambientMotes[i];
+      const alpha = 0.22 + 0.35 * Math.sin(m.phase);
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + alpha + ')';
+      ctx.beginPath();
+      ctx.arc(m.x * width, m.y * height, m.r, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     const energyBoost = (combo >= 10 || awardsReached >= 2) ? 1.28 : 1;
@@ -989,8 +1117,8 @@
       if (laneFlash[i] > 0) {
         const g = ctx.createLinearGradient(0, hitLineY - 260, 0, height);
         g.addColorStop(0, 'rgba(244, 114, 182, 0)');
-        g.addColorStop(0.55, 'rgba(236, 72, 153, ' + (0.32 * laneFlash[i] * energyBoost) + ')');
-        g.addColorStop(1, 'rgba(255, 255, 255, ' + (0.62 * laneFlash[i]) + ')');
+        g.addColorStop(0.55, 'rgba(236, 72, 153, ' + (0.34 * laneFlash[i] * energyBoost) + ')');
+        g.addColorStop(1, 'rgba(255, 255, 255, ' + (0.68 * laneFlash[i]) + ')');
         ctx.fillStyle = g;
         ctx.fillRect(x, 0, laneWidth, height);
       }
@@ -1010,21 +1138,39 @@
       }
     }
 
+    // Rayos de alto impacto (doble capa + bifurcaciones)
     for (let i = 0; i < bolts.length; i++) {
       const b = bolts[i];
       const alpha = Math.max(0, b.life / b.maxLife);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.strokeStyle = b.epic ? '#ffffff' : '#e879f9';
-      ctx.shadowColor = b.epic ? '#00f5d4' : '#c084fc';
-      ctx.shadowBlur = b.epic ? 26 : 16;
-      ctx.lineWidth = b.epic ? 4 : 2.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      ctx.strokeStyle = b.epic ? '#00f5d4' : '#e879f9';
+      ctx.shadowColor = b.epic ? '#ff2a85' : '#c084fc';
+      ctx.shadowBlur = b.epic ? 36 : 24;
+      ctx.lineWidth = b.epic ? 11 : 8;
       ctx.beginPath();
       ctx.moveTo(b.startX, 0);
-      for (let s = 0; s < b.segments.length; s++) {
-        ctx.lineTo(b.segments[s].x, b.segments[s].y);
-      }
+      for (let s = 0; s < b.segments.length; s++) ctx.lineTo(b.segments[s].x, b.segments[s].y);
       ctx.stroke();
+
+      ctx.shadowBlur = 8;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = b.epic ? 4 : 2.8;
+      ctx.beginPath();
+      ctx.moveTo(b.startX, 0);
+      for (let s = 0; s < b.segments.length; s++) ctx.lineTo(b.segments[s].x, b.segments[s].y);
+      ctx.stroke();
+
+      for (let br = 0; br < b.branches.length; br++) {
+        const branch = b.branches[br];
+        ctx.beginPath();
+        ctx.moveTo(branch.x0, branch.y0);
+        ctx.lineTo(branch.x1, branch.y1);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -1092,6 +1238,13 @@
       ctx.fillStyle = gTile;
       ctx.fill();
 
+      // Zona dulce central visible para apuntar precisión x2
+      const sweetH = Math.min(24, drawH * 0.26);
+      const sweetY = drawY + drawH * 0.5 - sweetH * 0.5;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      drawRoundedRect(drawX + 8, sweetY, drawW - 16, sweetH, 8);
+      ctx.fill();
+
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
       ctx.lineWidth = 3.5;
@@ -1103,62 +1256,60 @@
       drawRoundedRect(drawX + 2, drawY + 2, drawW - 4, drawH - 4, 14);
       ctx.stroke();
 
-      const pillH = Math.min(22, Math.max(12, drawH * 0.22));
-      drawRoundedRect(drawX + 9, drawY + 8, drawW - 18, pillH, pillH / 2);
-      ctx.fillStyle = pal.pill;
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-      drawRoundedRect(drawX + 12, drawY + drawH - 12, drawW - 24, 6, 3);
-      ctx.fill();
-
       if (t.isHold && t.state !== 'hit') {
         const lineX = drawX + drawW / 2;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
         ctx.lineWidth = 4;
-        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(lineX, drawY + pillH + 14);
-        ctx.lineTo(lineX, drawY + drawH - 22);
+        ctx.moveTo(lineX, drawY + 18);
+        ctx.lineTo(lineX, drawY + drawH - 18);
         ctx.stroke();
 
         if (t.holdProgress > 0) {
-          const fillLen = (drawH - (pillH + 36)) * t.holdProgress;
-          ctx.strokeStyle = '#ffffff';
-          ctx.shadowColor = '#f472b6';
-          ctx.shadowBlur = 12;
-          ctx.lineWidth = 6;
+          const fillLen = (drawH - 36) * t.holdProgress;
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 6.5;
           ctx.beginPath();
-          ctx.moveTo(lineX, drawY + drawH - 22);
-          ctx.lineTo(lineX, drawY + drawH - 22 - fillLen);
+          ctx.moveTo(lineX, drawY + drawH - 18);
+          ctx.lineTo(lineX, drawY + drawH - 18 - fillLen);
           ctx.stroke();
-          ctx.shadowBlur = 0;
         }
-
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(lineX, drawY + drawH - 18, 7.5, 0, Math.PI * 2);
-        ctx.fill();
       }
 
       ctx.restore();
     }
 
+    // Corazones coleccionables grandes como fichas
     for (let i = 0; i < heartPickups.length; i++) {
       const h = heartPickups[i];
       const cx = h.lane * laneWidth + laneWidth / 2;
-      const bob = Math.sin(h.phase) * 5;
+      const boxW = Math.max(54, laneWidth - 14);
+      const boxH = 114;
+      const boxX = cx - boxW / 2;
+      const boxY = h.y - boxH / 2 + Math.sin(h.phase) * 4;
+
       ctx.save();
-      ctx.translate(cx, h.y + bob);
+      drawRoundedRect(boxX, boxY, boxW, boxH, 18);
+      const gHeart = ctx.createLinearGradient(boxX, boxY, boxX, boxY + boxH);
+      gHeart.addColorStop(0, '#ff9ec4');
+      gHeart.addColorStop(0.5, '#ff2a85');
+      gHeart.addColorStop(1, '#9d174d');
+      ctx.fillStyle = gHeart;
       ctx.shadowColor = '#ff2a85';
-      ctx.shadowBlur = 18;
-      ctx.font = '34px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('💖', 0, 0);
+      ctx.shadowBlur = 24;
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      drawHeartShape(cx, boxY + boxH * 0.5, Math.min(boxW * 0.72, 64));
+      const hGrad = ctx.createLinearGradient(cx, boxY + 18, cx, boxY + boxH - 18);
+      hGrad.addColorStop(0, '#fff0f6');
+      hGrad.addColorStop(1, '#ffe066');
+      ctx.fillStyle = hGrad;
+      ctx.fill();
       ctx.restore();
     }
 
@@ -1200,14 +1351,14 @@
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 19px Inter, sans-serif';
+    ctx.font = '900 20px Inter, sans-serif';
     for (let i = 0; i < floatingTexts.length; i++) {
       const ft = floatingTexts[i];
       ctx.save();
       ctx.globalAlpha = ft.alpha;
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = ft.color;
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 4;
       ctx.shadowColor = ft.color;
       ctx.shadowBlur = 14;
       ctx.strokeText(ft.text, ft.x, ft.y);
