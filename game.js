@@ -1021,7 +1021,7 @@
 
     updateHUD();
 
-    // Ventana de congelación de bloques: 2s antes y 2s después de cada hito de 40s
+    // Ventana de congelación de bloques y corazones: 2s antes y 2s después de cada hito de 40s
     const nextMilestone = Math.max(1, Math.floor(songTime / STAR_INTERVAL_SEC) + 1);
     const milestoneSec = nextMilestone * STAR_INTERVAL_SEC;
     const prevMilestoneSec = (nextMilestone - 1) * STAR_INTERVAL_SEC;
@@ -1041,6 +1041,21 @@
         spawnLightningBolt();
         boltTimer = 1.4 + Math.random() * 1.2;
       }
+    }
+
+    const audioDur = (currentSong && currentSong.audioSrc && isFinite(bgm.audio.duration) && bgm.audio.duration > 0)
+      ? bgm.audio.duration
+      : 0;
+
+    if (audioDur > 0 && bgm.audio.ended) {
+      triggerGameOver('¡Canción completada!');
+      return;
+    }
+
+    if (audioDur > 0 && scheduledEndTime < audioDur - 1 && scrollTime > scheduledEndTime - 4) {
+      lap++;
+      speedMultiplier = Math.min(1.6, 1 + (lap - 1) * 0.10);
+      appendSongLap(scheduledEndTime, speedMultiplier);
     }
 
     if (isBlocksFrozen) return;
@@ -1067,15 +1082,9 @@
       if (h.y > height + 110) heartPickups.splice(i, 1);
     }
 
-    if (scrollTime > scheduledEndTime - 2.6 && (!currentSong.audioSrc || bgm.audio.ended)) {
+    if (!currentSong.audioSrc && scrollTime > scheduledEndTime - 2.6) {
       triggerGameOver('¡Canción completada!');
       return;
-    }
-
-    if (scrollTime > scheduledEndTime - 2.6 && !currentSong.audioSrc) {
-      lap++;
-      speedMultiplier = Math.min(1.6, 1 + (lap - 1) * 0.10);
-      appendSongLap(scheduledEndTime, speedMultiplier);
     }
 
     for (let i = tiles.length - 1; i >= 0; i--) {
